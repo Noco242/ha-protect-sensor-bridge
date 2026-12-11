@@ -1,74 +1,239 @@
-"""Einrichtung über die Oberfläche."""
+"""Einrichtungsassistent.
+
+Ablauf (jeder Schritt prüft sofort und erklärt Fehler verständlich):
+  1. Willkommen   – was man braucht
+  2. Konsole      – Adresse eingeben, wird bereinigt und auf Erreichbarkeit geprüft
+  3. Anmeldung    – lokaler Benutzer, Fehler werden genau unterschieden
+  4. Fertig       – gefundene Sensoren anzeigen, Abfrageintervall wählen
+"""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any
+from urllib.parse import urlsplit
 
+import aiohttp
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.core import callback
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
 from . import create_client
-from .api import CannotConnect, InvalidAuth
+from .api import (
+    CannotConnect,
+    InvalidAuth,
+    NoPermission,
+    NotUniFiOS,
+    ProtectNotFound,
+    TwoFactorRequired,
+    check_reachable,
+)
 from .const import (
     CONF_SCAN_INTERVAL,
     CONF_VERIFY_SSL,
     DEFAULT_PORT,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    MAX_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
 )
 
-USER_SCHEMA = vol.Schema(
-    {
-        vol.Required(CONF_HOST): str,
-        vol.Required(CONF_USERNAME): str,
-        vol.Required(CONF_PASSWORD): str,
-        vol.Optional(CONF_PORT, default=DEFAULT_PORT): int,
-        vol.Optional(CONF_VERIFY_SSL, default=False): bool,
-    }
+CLOUD_HOSTS = ("ui.com", "unifi.ui.com", "account.ui.com")
+
+INTERVAL_SELECTOR = NumberSelector(
+    NumberSelectorConfig(
+        min=MIN_SCAN_INTERVAL,
+        max=300,
+        step=5,
+        unit_of_measurement="s",
+        mode=NumberSelectorMode.SLIDER,
+    )
 )
+
+
+def parse_host(raw: str) -> tuple[str, int] | None:
+    """Macht aus fast jeder Eingabe Host + Port.
+
+    '192.168.1.1', ' https://192.168.1.1/protect/dashboard ', '192.168.1.1:8443',
+    'unifi.local' ... -> ('192.168.1.1', 443) usw. None bei unbrauchbarer Eingabe.
+    """
+    text = (raw or "").strip()
+    if not text:
+        return None
+    if "://" not in text:
+        text = "https://" + text
+    try:
+        parts = urlsplit(text)
+        host = parts.hostname
+        port = parts.port or DEFAULT_PORT
+    except ValueError:
+        return None
+    if not host or " " in host:
+        return None
+    return host, port
+
+
+def _error_key(err: Exception) -> str:
+    """Ordnet Ausnahmen den Fehlertexten im Assistenten zu (spezielle zuerst)."""
+    for exc_type, key in (
+        (TwoFactorRequired, "two_factor"),
+        (NoPermission, "no_permission"),
+        (InvalidAuth, "invalid_auth"),
+        (NotUniFiOS, "not_unifi_os"),
+        (ProtectNotFound, "protect_not_found"),
+        (CannotConnect, "cannot_connect"),
+    ):
+        if isinstance(err, exc_type):
+            return key
+    return "unknown"
 
 
 class ProtectSensorsConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
-    async def _validate(self, data: dict[str, Any]) -> tuple[dict[str, str], int]:
-        errors: dict[str, str] = {}
-        count = 0
-        try:
-            count = len(await create_client(self.hass, data).get_sensors())
-            if count == 0:
-                errors["base"] = "no_devices"
-        except InvalidAuth:
-            errors["base"] = "invalid_auth"
-        except CannotConnect:
-            errors["base"] = "cannot_connect"
-        except Exception:  # noqa: BLE001
-            errors["base"] = "unknown"
-        return errors, count
+    def __init__(self) -> None:
+        self._data: dict[str, Any] = {CONF_VERIFY_SSL: False}
+        self._sensors: dict[str, dict[str, Any]] = {}
 
+    async def _try_login(self, data: dict[str, Any]) -> str | None:
+        """Meldet sich an und liest die Sensoren. Gibt Fehler-Schlüssel oder None zurück."""
+        try:
+            self._sensors = await create_client(self.hass, data).get_sensors()
+        except Exception as err:  # noqa: BLE001 - jeder Fehler soll verständlich gemeldet werden
+            return _error_key(err)
+        return None
+
+    # 1 ── Willkommen ──────────────────────────────────────────────────────────
     async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if user_input is not None:
+            return await self.async_step_console()
+        return self.async_show_form(step_id="user", data_schema=vol.Schema({}), last_step=False)
+
+    # 2 ── Konsole ─────────────────────────────────────────────────────────────
+    async def async_step_console(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            await self.async_set_unique_id(user_input[CONF_HOST])
-            self._abort_if_unique_id_configured()
-            errors, _ = await self._validate(user_input)
-            if not errors:
-                return self.async_create_entry(
-                    title=f"Protect Sensor Bridge ({user_input[CONF_HOST]})", data=user_input
-                )
+            parsed = parse_host(user_input[CONF_HOST])
+            if parsed is None:
+                errors[CONF_HOST] = "invalid_host"
+            elif parsed[0].endswith(CLOUD_HOSTS):
+                errors[CONF_HOST] = "cloud_address"
+            else:
+                host, port = parsed
+                await self.async_set_unique_id(host)
+                self._abort_if_unique_id_configured()
+                try:
+                    await check_reachable(async_get_clientsession(self.hass, verify_ssl=False), host, port)
+                except CannotConnect:
+                    errors[CONF_HOST] = "cannot_connect"
+                except aiohttp.ClientError:
+                    errors[CONF_HOST] = "cannot_connect"
+                else:
+                    self._data.update({CONF_HOST: host, CONF_PORT: port})
+                    return await self.async_step_credentials()
+
         return self.async_show_form(
-            step_id="user",
-            data_schema=self.add_suggested_values_to_schema(USER_SCHEMA, user_input),
+            step_id="console",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema({vol.Required(CONF_HOST): TextSelector()}), user_input
+            ),
             errors=errors,
+            last_step=False,
         )
 
+    # 3 ── Anmeldung ───────────────────────────────────────────────────────────
+    async def async_step_credentials(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data = {**self._data, CONF_USERNAME: user_input[CONF_USERNAME].strip(),
+                    CONF_PASSWORD: user_input[CONF_PASSWORD]}
+            if error := await self._try_login(data):
+                errors["base"] = error
+            else:
+                self._data = data
+                return await self.async_step_finish()
+
+        return self.async_show_form(
+            step_id="credentials",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema(
+                    {
+                        vol.Required(CONF_USERNAME): TextSelector(
+                            TextSelectorConfig(type=TextSelectorType.TEXT, autocomplete="username")
+                        ),
+                        vol.Required(CONF_PASSWORD): TextSelector(
+                            TextSelectorConfig(
+                                type=TextSelectorType.PASSWORD, autocomplete="current-password"
+                            )
+                        ),
+                    }
+                ),
+                {CONF_USERNAME: user_input[CONF_USERNAME]} if user_input else None,
+            ),
+            errors=errors,
+            description_placeholders={"host": self._data[CONF_HOST]},
+            last_step=False,
+        )
+
+    # 4 ── Fertig ──────────────────────────────────────────────────────────────
+    async def async_step_finish(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(
+                title=f"Protect Sensor Bridge ({self._data[CONF_HOST]})",
+                data=self._data,
+                options={CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL])},
+            )
+
+        if self._sensors:
+            lines = []
+            for sensor in sorted(self._sensors.values(), key=lambda s: s.get("name") or ""):
+                icon = "🟢" if sensor.get("state") == "CONNECTED" else "🔴"
+                name = sensor.get("name") or sensor.get("id")
+                model = sensor.get("marketName") or sensor.get("type") or "Sensor"
+                lines.append(f"{icon} **{name}** – {model}")
+            sensor_list = "\n".join(f"- {line}" for line in lines)
+            step_id = "finish"
+        else:
+            sensor_list = ""
+            step_id = "finish_empty"
+
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=vol.Schema(
+                {vol.Required(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): INTERVAL_SELECTOR}
+            ),
+            description_placeholders={
+                "count": str(len(self._sensors)),
+                "sensor_list": sensor_list,
+            },
+            last_step=True,
+        )
+
+    async def async_step_finish_empty(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return await self.async_step_finish(user_input)
+
+    # ── Neu anmelden, wenn sich das Passwort geändert hat ────────────────────
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
         return await self.async_step_reauth_confirm()
 
@@ -78,19 +243,24 @@ class ProtectSensorsConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reauth_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
-            data = {**entry.data, **user_input}
-            errors, _ = await self._validate(data)
-            if not errors:
+            data = {**entry.data, CONF_USERNAME: user_input[CONF_USERNAME].strip(),
+                    CONF_PASSWORD: user_input[CONF_PASSWORD]}
+            if error := await self._try_login(data):
+                errors["base"] = error
+            else:
                 return self.async_update_reload_and_abort(entry, data=data)
         return self.async_show_form(
             step_id="reauth_confirm",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_USERNAME, default=entry.data[CONF_USERNAME]): str,
-                    vol.Required(CONF_PASSWORD): str,
+                    vol.Required(CONF_USERNAME, default=entry.data[CONF_USERNAME]): TextSelector(),
+                    vol.Required(CONF_PASSWORD): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                    ),
                 }
             ),
             errors=errors,
+            description_placeholders={"host": entry.data[CONF_HOST]},
         )
 
     @staticmethod
@@ -104,15 +274,10 @@ class ProtectSensorsOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            value = max(MIN_SCAN_INTERVAL, min(MAX_SCAN_INTERVAL, int(user_input[CONF_SCAN_INTERVAL])))
+            return self.async_create_entry(data={CONF_SCAN_INTERVAL: value})
         current = self.config_entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_SCAN_INTERVAL, default=current): vol.All(
-                        int, vol.Range(min=MIN_SCAN_INTERVAL, max=3600)
-                    )
-                }
-            ),
+            data_schema=vol.Schema({vol.Required(CONF_SCAN_INTERVAL, default=current): INTERVAL_SELECTOR}),
         )

@@ -1,104 +1,111 @@
-# Sensor Bridge für UniFi Protect
+# Sensor Bridge for UniFi Protect
+
+🇬🇧 **English** · 🇩🇪 [Deutsch](README.de.md)
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
 [![Validate](https://github.com/noco242/ha-protect-sensor-bridge/actions/workflows/validate.yml/badge.svg)](https://github.com/noco242/ha-protect-sensor-bridge/actions/workflows/validate.yml)
 
-Home-Assistant-Integration, die **alle** in UniFi Protect eingebundenen Sensoren
-ausliest, auch die Werte, die die offizielle UniFi-Protect-Integration (noch)
-nicht liefert. Wichtigster Fall ist der **UP-AirQuality** (CO₂, AQI, VOC/TVOC,
-NOx, Feinstaub, Vape-Index).
+Home Assistant integration that reads **all** sensors adopted in UniFi Protect,
+including values the official UniFi Protect integration does not (yet) provide.
+The main use case is the **UP-AirQuality** (CO₂, AQI, VOC/TVOC, NOx, particulate
+matter, vape index).
 
-> Dieses Projekt ist nicht mit Ubiquiti Inc. verbunden. UniFi ist eine Marke von Ubiquiti Inc.
+> This project is not affiliated with Ubiquiti Inc. UniFi is a trademark of Ubiquiti Inc.
 
-## Funktionen
+## Features
 
-Pro Sensor wird ein Gerät angelegt. Die Entitäten werden **automatisch** aus den
-Daten der Konsole erkannt:
+One device is created per sensor. Entities are detected **automatically** from
+the data the console provides:
 
-| Daten der Konsole | Entitäten in Home Assistant |
+| Console data | Home Assistant entities |
 |---|---|
-| `stats.*` | Temperatur, Luftfeuchtigkeit, Helligkeit |
-| `airQuality.*` | AQI, CO₂, VOC, TVOC, NOx, Vape-Index, PM1 / PM2.5 / PM4 / PM10, Temperatur, Luftfeuchtigkeit |
-| `batteryStatus` | Batterie (%), Batterie schwach |
-| `isOpened` / `isMotionDetected` | Kontakt (Tür/Fenster), Bewegung |
-| `…DetectedAt` / `…TriggeredAt` | Wasser, Sabotage, Rauch, CO, Glasbruch, Alarm, … |
-| `bluetoothConnectionState.signalStrength` | Signalstärke (standardmäßig deaktiviert) |
+| `stats.*` | Temperature, humidity, illuminance |
+| `airQuality.*` | AQI, CO₂, VOC, TVOC, NOx, vape index, PM1 / PM2.5 / PM4 / PM10, temperature, humidity |
+| `batteryStatus` | Battery (%), battery low |
+| `isOpened` / `isMotionDetected` | Contact (door/window), motion |
+| `…DetectedAt` / `…TriggeredAt` | Leak, tamper, smoke, CO, glass break, alarm, … |
+| `bluetoothConnectionState.signalStrength` | Signal strength (disabled by default) |
 
-- Werte, die `null` sind, werden nicht angelegt. Sie erscheinen von selbst, sobald
-  der Sensor einen Wert liefert.
-- Unbekannte neue Messwerte bekommen einen allgemeinen Sensor, damit neue Geräte
-  ohne Update zumindest Rohwerte liefern.
-- Der Status von Ubiquiti (`safe`, `neutral`, `high`, …) steht als Attribut `status`
-  an jedem Messwert. Bei Erkennungen steht der Zeitpunkt im Attribut `seit`.
+- Values that are `null` are not created. They appear on their own as soon as
+  the sensor reports a value.
+- Unknown new readings get a generic sensor, so new devices provide at least raw
+  values without an update.
+- Ubiquiti's status (`safe`, `neutral`, `high`, …) is available as the `status`
+  attribute on every reading. For detections, the time is in the `seit` ("since") attribute.
+- The user interface is available in English and German.
 
-## Voraussetzungen
+## Requirements
 
-- Home Assistant **2024.12** oder neuer. Das eigene Integrations-Symbol wird ab **2026.3** angezeigt.
-- UniFi-Konsole mit UniFi Protect, Sensoren adoptiert
-- Ein **lokaler** UniFi-OS-Benutzer **ohne 2FA**:
-  UniFi OS → *Admins & Users* → Admin hinzufügen → *Restrict to local access only*,
-  Rolle für Protect: *View Only*
+- Home Assistant **2024.12** or newer. The integration's own icon is shown from **2026.3** onwards.
+- A UniFi console running UniFi Protect, with sensors adopted
+- A **local** UniFi OS user **without 2FA**:
+  UniFi OS → *Admins & Users* → *Create New Admin* → *Restrict to Local Access Only*,
+  role for Protect: *View Only*
 
 ## Installation
 
-### Über HACS (empfohlen)
+### Via HACS (recommended)
 
-1. HACS öffnen → ⋮ → **Benutzerdefinierte Repositories**
-2. Repository `https://github.com/noco242/ha-protect-sensor-bridge`, Typ **Integration**, hinzufügen
-3. **Sensor Bridge für UniFi Protect** suchen und herunterladen
-4. Home Assistant neu starten
+1. Open HACS → ⋮ → **Custom repositories**
+2. Add the repository `https://github.com/noco242/ha-protect-sensor-bridge` with type **Integration**
+3. Search for **Sensor Bridge for UniFi Protect** and download it
+4. Restart Home Assistant
 
-[![In HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=noco242&repository=ha-protect-sensor-bridge&category=integration)
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=noco242&repository=ha-protect-sensor-bridge&category=integration)
 
-### Manuell
+### Manual
 
-Ordner `custom_components/protect_sensor_bridge` nach `<config>/custom_components/`
-kopieren und Home Assistant neu starten.
+Copy the folder `custom_components/protect_sensor_bridge` to
+`<config>/custom_components/` and restart Home Assistant.
 
-## Einrichtung
+## Setup
 
-*Einstellungen → Geräte & Dienste → Integration hinzufügen → **Sensor Bridge für UniFi Protect***
+*Settings → Devices & services → Add integration → **Sensor Bridge for UniFi Protect***
 
-| Feld | Beschreibung |
-|---|---|
-| Host / IP der Konsole | z. B. `192.168.1.1` |
-| Benutzername / Passwort | lokaler Benutzer ohne 2FA |
-| Port | Standard `443` |
-| SSL-Zertifikat prüfen | aus lassen, die Konsole nutzt ein selbst signiertes Zertifikat |
+A wizard guides you through setup in three steps and checks every input right away:
 
-Das Abfrageintervall (Standard 30 s, mindestens 10 s) lässt sich unter
-*Konfigurieren* ändern.
+1. **Find the console**: enter the IP address, e.g. `192.168.1.1`. An address
+   copied from the browser such as `https://192.168.1.1/protect/dashboard` is
+   cleaned up automatically; a different port can be given as `192.168.1.1:8443`.
+2. **Sign in**: with a **local user** without two-factor authentication
+   (UniFi OS → *Admins & Users* → *Create New Admin* → *Restrict to Local Access Only*,
+   at least *View Only* for Protect).
+3. **Done**: the wizard lists all sensors found and asks for the polling interval
+   (default 5 s, minimum 5 s, can be changed later under *Configure*).
 
-## Funktionsweise
+If something goes wrong, the wizard names the exact cause, for example: address
+not reachable, not a UniFi console, cloud address instead of IP, wrong password,
+2FA enabled, no permission for Protect, or Protect not installed.
 
-Die Integration meldet sich wie die Weboberfläche an der Konsole an
-(`/api/auth/login`) und fragt regelmäßig `/proxy/protect/api/sensors` ab. Alles
-läuft lokal, ohne Cloud. Die offizielle *Integration API* mit API-Key wird nicht
-genutzt, weil sie z. B. das `airQuality`-Objekt des UP-AirQuality nicht ausliefert.
+## How it works
 
-**Hinweis:** Diese Schnittstelle ist nicht offiziell dokumentiert und kann sich
-mit Protect-Updates ändern. Early-Access-Versionen von Protect werden nicht
-gezielt unterstützt.
+The integration signs in to the console the same way the web interface does
+(`/api/auth/login`) and regularly polls `/proxy/protect/api/sensors`. Everything
+runs locally, without the cloud. The official *Integration API* with an API key
+is not used because it does not return, for example, the `airQuality` object of
+the UP-AirQuality.
 
-## Fehlersuche
+**Note:** This interface is not officially documented and may change with
+Protect updates. Early access versions of Protect are not specifically supported.
 
-- *Anmeldung fehlgeschlagen*: Passwort prüfen. Bei aktivem 2FA einen lokalen Benutzer ohne 2FA anlegen.
-- *Sensor fehlt oder wird falsch erkannt*: Integration → ⋮ → **Diagnose herunterladen**
-  und als Issue anhängen. Passwörter und MAC-Adressen werden dabei entfernt.
-- Ohne Home Assistant testen:
+## Troubleshooting
+
+- *Sensor missing or detected incorrectly*: integration → ⋮ → **Download diagnostics**
+  and attach the file to an issue. Passwords and MAC addresses are removed.
+- Test without Home Assistant:
   ```bash
   pip install aiohttp
   python tools/test_verbindung.py
   ```
-  Das Skript zeigt alle Sensoren und speichert die Rohdaten in `sensoren.json`.
+  The script lists all sensors and saves the raw data to `sensoren.json`.
 
-## Entwicklung
+## Development
 
 ```bash
 pip install pytest-homeassistant-custom-component
 pytest tests
 ```
 
-## Lizenz
+## License
 
 [MIT](LICENSE)

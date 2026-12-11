@@ -2,19 +2,54 @@
   "config": {
     "step": {
       "user": {
-        "title": "Sensor Bridge für UniFi Protect",
-        "description": "Zugangsdaten eines **lokalen** UniFi-OS-Benutzers ohne 2FA (Rolle mindestens „Nur Ansicht“ für Protect).",
+        "title": "Willkommen bei der Sensor Bridge für UniFi Protect",
+        "description": "Dieser Assistent verbindet Home Assistant mit deiner UniFi-Konsole und holt **alle UniFi-Protect-Sensoren** ins System – auch den UP-AirQuality mit CO₂, Feinstaub & Co.\n\n**Das brauchst du (ca. 3 Minuten):**\n1. Die **IP-Adresse** deiner UniFi-Konsole (z. B. Dream Machine, Cloud Gateway, NVR, Cloud Key).\n2. Einen **lokalen Benutzer** auf der Konsole – *nicht* dein UI.com-Konto.\n\n**So legst du den Benutzer an:**\nUniFi OS öffnen → *Admins & Users* → *Create New Admin* → Haken bei **„Restrict to Local Access Only“** setzen → Benutzername & Passwort vergeben → bei *UniFi Protect* mindestens **„View Only“** wählen.\n\nHast du beides? Dann geht's los. 👉"
+      },
+      "console": {
+        "title": "Schritt 1 von 3 – Konsole finden",
+        "description": "Gib die Adresse deiner UniFi-Konsole ein. Du kannst sie einfach aus der Adresszeile deines Browsers kopieren – `https://` und alles nach dem `/` wird automatisch entfernt.\n\n💡 *Wo finde ich die IP?* In der UniFi-App unter *Einstellungen → Konsole* oder in deinem Router bei den verbundenen Geräten.",
         "data": {
-          "host": "Host / IP der Konsole",
+          "host": "Adresse der Konsole"
+        },
+        "data_description": {
+          "host": "z. B. 192.168.1.1 – nicht unifi.ui.com"
+        }
+      },
+      "credentials": {
+        "title": "Schritt 2 von 3 – Anmelden",
+        "description": "✅ Konsole **{host}** gefunden.\n\nMelde dich jetzt mit dem **lokalen Benutzer** an. Das Passwort wird nur in Home Assistant gespeichert.\n\n⚠️ Zwei-Faktor-Anmeldung wird nicht unterstützt – deshalb ein eigener Benutzer nur für Home Assistant.",
+        "data": {
           "username": "Benutzername",
-          "password": "Passwort",
-          "port": "Port",
-          "verify_ssl": "SSL-Zertifikat prüfen"
+          "password": "Passwort"
+        },
+        "data_description": {
+          "username": "Der lokale Benutzer, nicht deine UI.com-E-Mail-Adresse",
+          "password": "Groß- und Kleinschreibung beachten"
+        }
+      },
+      "finish": {
+        "title": "Schritt 3 von 3 – Fertig!",
+        "description": "🎉 Verbindung klappt! **{count} Sensoren** gefunden:\n\n{sensor_list}\n\nNeue Sensoren, die du später in UniFi Protect hinzufügst, erscheinen automatisch.\n\nWähle noch, wie oft Home Assistant nachfragen soll. **5 Sekunden** sind ein guter Wert; die Akkus der Sensoren werden dadurch nicht belastet.",
+        "data": {
+          "scan_interval": "Abfrageintervall"
+        },
+        "data_description": {
+          "scan_interval": "Kann später unter „Konfigurieren“ geändert werden"
+        }
+      },
+      "finish_empty": {
+        "title": "Schritt 3 von 3 – Verbindung steht",
+        "description": "✅ Die Anmeldung hat geklappt, aber in UniFi Protect sind **noch keine Sensoren** eingebunden.\n\nDas ist kein Problem: Sobald du in der Protect-App einen Sensor hinzufügst, erscheint er hier automatisch.",
+        "data": {
+          "scan_interval": "Abfrageintervall"
+        },
+        "data_description": {
+          "scan_interval": "Kann später unter „Konfigurieren“ geändert werden"
         }
       },
       "reauth_confirm": {
         "title": "Erneut anmelden",
-        "description": "Die Anmeldung an der UniFi-Konsole ist fehlgeschlagen.",
+        "description": "Die Anmeldung an der Konsole **{host}** funktioniert nicht mehr – vermutlich wurde das Passwort geändert. Bitte gib die aktuellen Zugangsdaten ein.",
         "data": {
           "username": "Benutzername",
           "password": "Passwort"
@@ -22,10 +57,15 @@
       }
     },
     "error": {
-      "cannot_connect": "Konsole nicht erreichbar.",
-      "invalid_auth": "Anmeldung fehlgeschlagen (Passwort falsch oder 2FA aktiv – lokalen Benutzer ohne 2FA verwenden).",
-      "no_devices": "Anmeldung ok, aber in UniFi Protect sind keine Sensoren eingebunden.",
-      "unknown": "Unerwarteter Fehler, siehe Log."
+      "invalid_host": "Das sieht nicht nach einer Adresse aus. Beispiel: 192.168.1.1",
+      "cloud_address": "Bitte die lokale IP-Adresse der Konsole eingeben, nicht die UI.com-Cloud-Adresse.",
+      "cannot_connect": "Unter dieser Adresse antwortet nichts. Stimmt die IP? Ist Home Assistant im selben Netzwerk wie die Konsole?",
+      "not_unifi_os": "Unter dieser Adresse antwortet ein Gerät, aber keine UniFi-Konsole. Ist das vielleicht der Router oder ein Access Point?",
+      "protect_not_found": "Anmeldung ok, aber auf dieser Konsole läuft kein UniFi Protect. Hast du die richtige Konsole (z. B. den NVR) gewählt?",
+      "invalid_auth": "Benutzername oder Passwort falsch. Achtung: hier den lokalen Benutzer verwenden, nicht dein UI.com-Konto.",
+      "two_factor": "Für dieses Konto ist die Zwei-Faktor-Anmeldung aktiv. Bitte einen eigenen lokalen Benutzer ohne 2FA anlegen (siehe Anleitung im ersten Schritt).",
+      "no_permission": "Anmeldung ok, aber dieser Benutzer darf UniFi Protect nicht sehen. Gib ihm in UniFi OS bei Protect mindestens „View Only“.",
+      "unknown": "Unerwarteter Fehler. Details stehen im Home-Assistant-Protokoll."
     },
     "abort": {
       "already_configured": "Diese Konsole ist bereits eingerichtet.",
@@ -35,9 +75,10 @@
   "options": {
     "step": {
       "init": {
-        "title": "Optionen",
+        "title": "Einstellungen",
+        "description": "Wie oft soll Home Assistant die Sensorwerte abfragen? Kürzer = schnellere Reaktion bei Tür, Bewegung & Rauch.",
         "data": {
-          "scan_interval": "Abfrageintervall (Sekunden)"
+          "scan_interval": "Abfrageintervall"
         }
       }
     }

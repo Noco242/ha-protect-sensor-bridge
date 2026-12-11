@@ -26,8 +26,39 @@ class CannotConnect(UniFiProtectError):
     """Konsole nicht erreichbar."""
 
 
+class NotUniFiOS(CannotConnect):
+    """Unter der Adresse antwortet etwas, aber keine UniFi-OS-Konsole."""
+
+
+class ProtectNotFound(CannotConnect):
+    """Auf der Konsole ist UniFi Protect nicht installiert/gestartet."""
+
+
 class InvalidAuth(UniFiProtectError):
-    """Benutzername oder Passwort falsch (oder 2FA aktiv)."""
+    """Benutzername oder Passwort falsch."""
+
+
+class TwoFactorRequired(InvalidAuth):
+    """Für das Konto ist Zwei-Faktor-Anmeldung aktiv."""
+
+
+class NoPermission(InvalidAuth):
+    """Anmeldung ok, aber der Benutzer darf UniFi Protect nicht sehen."""
+
+
+async def check_reachable(
+    session: aiohttp.ClientSession, host: str, port: int = 443
+) -> None:
+    """Prüft nur, ob unter host:port überhaupt ein HTTPS-Server antwortet."""
+    base = f"https://{host}:{port}" if port != 443 else f"https://{host}"
+    try:
+        async with session.get(
+            base + "/", ssl=False, timeout=aiohttp.ClientTimeout(total=10),
+            allow_redirects=False,
+        ):
+            return
+    except (aiohttp.ClientError, TimeoutError) as err:
+        raise CannotConnect(str(err)) from err
 
 
 class UniFiProtectClient:
@@ -66,7 +97,9 @@ class UniFiProtectClient:
                     raise InvalidAuth(f"Login abgelehnt (HTTP {resp.status})")
                 if resp.status == 499:
                     # UniFi OS antwortet mit 499, wenn 2FA verlangt wird
-                    raise InvalidAuth("Für diesen Benutzer ist 2FA aktiv")
+                    raise TwoFactorRequired("Für diesen Benutzer ist 2FA aktiv")
+                if resp.status in (404, 405):
+                    raise NotUniFiOS(f"Kein UniFi-OS-Login gefunden (HTTP {resp.status})")
                 if resp.status >= 400:
                     raise CannotConnect(f"Login fehlgeschlagen (HTTP {resp.status})")
                 self._csrf = resp.headers.get("X-Updated-CSRF-Token") or resp.headers.get(
@@ -91,7 +124,9 @@ class UniFiProtectClient:
                     self._logged_in = False
                     return await self._get(path, retry=False)
                 if resp.status in (401, 403):
-                    raise InvalidAuth(f"Zugriff verweigert (HTTP {resp.status})")
+                    raise NoPermission(f"Zugriff verweigert (HTTP {resp.status})")
+                if resp.status == 404 and path == SENSORS_PATH:
+                    raise ProtectNotFound("UniFi Protect antwortet nicht (HTTP 404)")
                 if resp.status >= 400:
                     raise CannotConnect(f"{path}: HTTP {resp.status}")
                 if updated := resp.headers.get("X-Updated-CSRF-Token"):

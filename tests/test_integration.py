@@ -99,20 +99,71 @@ async def test_update_and_new_values(hass: HomeAssistant) -> None:
     assert hass.states.get(_eid(hass, "door", "stats_temperature_value", "sensor")).state == "19"
 
 
+REACH = "custom_components.protect_sensor_bridge.config_flow.check_reachable"
+
+
 async def test_config_flow(hass: HomeAssistant) -> None:
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
-    assert result["type"] == "form"
-    with patch(GET, return_value={}):
-        r = await hass.config_entries.flow.async_configure(result["flow_id"], DATA)
-    assert r["errors"] == {"base": "no_devices"}
-    from custom_components.protect_sensor_bridge.api import InvalidAuth
-    with patch(GET, side_effect=InvalidAuth("x")):
-        r = await hass.config_entries.flow.async_configure(result["flow_id"], DATA)
-    assert r["errors"] == {"base": "invalid_auth"}
-    with patch(GET, return_value=copy.deepcopy(SENSORS)), \
-         patch("custom_components.protect_sensor_bridge.async_setup_entry", return_value=True):
-        r = await hass.config_entries.flow.async_configure(result["flow_id"], DATA)
+    from custom_components.protect_sensor_bridge import api
+    from custom_components.protect_sensor_bridge.config_flow import parse_host
+
+    # Adress-Bereinigung
+    assert parse_host(" https://192.168.1.1/protect/dashboard ") == ("192.168.1.1", 443)
+    assert parse_host("192.168.1.1:8443") == ("192.168.1.1", 8443)
+    assert parse_host("UNIFI.local") == ("unifi.local", 443)
+    assert parse_host("") is None and parse_host("ab cd") is None
+
+    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    assert r["step_id"] == "user"
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {})
+    assert r["step_id"] == "console"
+    fid = r["flow_id"]
+
+    r = await hass.config_entries.flow.async_configure(fid, {"host": "unifi.ui.com"})
+    assert r["errors"] == {"host": "cloud_address"}
+    with patch(REACH, side_effect=api.CannotConnect("x")):
+        r = await hass.config_entries.flow.async_configure(fid, {"host": "192.168.1.1"})
+    assert r["errors"] == {"host": "cannot_connect"}
+    with patch(REACH, return_value=None):
+        r = await hass.config_entries.flow.async_configure(fid, {"host": "https://192.168.1.1/protect"})
+    assert r["step_id"] == "credentials"
+
+    for exc, key in ((api.InvalidAuth("x"), "invalid_auth"), (api.TwoFactorRequired("x"), "two_factor"),
+                     (api.NoPermission("x"), "no_permission"), (api.NotUniFiOS("x"), "not_unifi_os"),
+                     (api.ProtectNotFound("x"), "protect_not_found"), (RuntimeError("x"), "unknown")):
+        with patch(GET, side_effect=exc):
+            r = await hass.config_entries.flow.async_configure(fid, {"username": "ha", "password": "x"})
+        assert r["errors"] == {"base": key}, key
+
+    with patch(GET, return_value=copy.deepcopy(SENSORS)):
+        r = await hass.config_entries.flow.async_configure(fid, {"username": " ha ", "password": "x"})
+    assert r["step_id"] == "finish"
+    assert r["description_placeholders"]["count"] == "5"
+    assert "Büro Luft" in r["description_placeholders"]["sensor_list"]
+
+    with patch("custom_components.protect_sensor_bridge.async_setup_entry", return_value=True):
+        r = await hass.config_entries.flow.async_configure(fid, {"scan_interval": 5})
     assert r["type"] == "create_entry" and r["title"] == "Protect Sensor Bridge (192.168.1.1)"
+    assert r["data"] == {"host": "192.168.1.1", "port": 443, "username": "ha", "password": "x", "verify_ssl": False}
+    assert r["options"] == {"scan_interval": 5}
+
+    # Gleiche Konsole ein zweites Mal -> Abbruch
+    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"host": "192.168.1.1"})
+    assert r["type"] == "abort" and r["reason"] == "already_configured"
+
+
+async def test_config_flow_no_sensors(hass: HomeAssistant) -> None:
+    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {})
+    with patch(REACH, return_value=None):
+        r = await hass.config_entries.flow.async_configure(r["flow_id"], {"host": "10.0.0.2"})
+    with patch(GET, return_value={}):
+        r = await hass.config_entries.flow.async_configure(r["flow_id"], {"username": "ha", "password": "x"})
+    assert r["step_id"] == "finish_empty"
+    with patch("custom_components.protect_sensor_bridge.async_setup_entry", return_value=True):
+        r = await hass.config_entries.flow.async_configure(r["flow_id"], {"scan_interval": 30})
+    assert r["type"] == "create_entry"
 
 
 async def test_auth_failure_starts_reauth(hass: HomeAssistant) -> None:
@@ -124,3 +175,4 @@ async def test_auth_failure_starts_reauth(hass: HomeAssistant) -> None:
         await hass.async_block_till_done()
     assert entry.state is config_entries.ConfigEntryState.SETUP_ERROR
     assert any(f["context"]["source"] == "reauth" for f in hass.config_entries.flow.async_progress())
+

@@ -6,8 +6,9 @@ CONF_VERIFY_SSL = "verify_ssl"
 CONF_SCAN_INTERVAL = "scan_interval"
 
 DEFAULT_PORT = 443
-DEFAULT_SCAN_INTERVAL = 30  # Sekunden
-MIN_SCAN_INTERVAL = 10
+DEFAULT_SCAN_INTERVAL = 5  # Sekunden
+MIN_SCAN_INTERVAL = 5
+MAX_SCAN_INTERVAL = 3600
 
 # Private UniFi-OS-/Protect-API. Die öffentliche Integration API liefert z. B.
 # das airQuality-Objekt des UP-AirQuality nicht aus, die private schon.
