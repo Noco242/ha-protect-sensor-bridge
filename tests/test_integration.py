@@ -1,0 +1,126 @@
+"""Ende-zu-Ende-Test mit Beispieldaten aller Sensortypen (API gemockt)."""
+import copy
+from unittest.mock import patch
+
+from homeassistant import config_entries
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.protect_sensor_bridge.const import DOMAIN
+
+NULL = {"value": None, "status": "unknown"}
+SENSORS = {
+    "aq1": {"id": "aq1", "name": "Büro Luft", "marketName": "UP-AirQuality", "state": "CONNECTED",
+            "mac": "AA", "stats": {"temperature": NULL, "humidity": NULL, "light": NULL},
+            "airQuality": {"aqi": {"value": 42, "status": "safe"}, "co2": {"value": 612, "status": "safe"},
+                           "tvoc": {"value": 100, "status": "neutral"}, "voc": {"value": 98, "status": "neutral"},
+                           "vape": {"value": 0, "status": "safe"}, "pm2p5": {"value": 3.1, "status": "safe"},
+                           "pm1p0": {"value": 2, "status": "safe"}, "pm4p0": {"value": 3.5, "status": "safe"},
+                           "pm10p0": {"value": 4, "status": "safe"}, "temperature": {"value": 21.4, "status": "neutral"},
+                           "humidity": {"value": 45, "status": "neutral"}, "newThing": {"value": 7, "status": "safe"}}},
+    "door": {"id": "door", "name": "Haustür", "marketName": "USL-Entry", "state": "CONNECTED",
+             "isOpened": True, "batteryStatus": {"percentage": 88, "isLow": False},
+             "stats": {"temperature": NULL}, "tamperingDetectedAt": None, "openStatusChangedAt": 1},
+    "env": {"id": "env", "name": "Keller", "marketName": "USL-Environmental", "state": "CONNECTED",
+            "stats": {"temperature": {"value": 12.5, "status": "neutral"},
+                      "humidity": {"value": 70, "status": "high"}, "light": {"value": 3, "status": "neutral"}},
+            "leakDetectedAt": 1765440000000, "batteryStatus": {"percentage": 100, "isLow": False}},
+    "smoke": {"id": "smoke", "name": "Flur Rauchmelder", "marketName": "USL-SmokeCO", "state": "CONNECTED",
+              "smokeDetectedAt": None, "coDetectedAt": None, "batteryStatus": {"percentage": 5, "isLow": True}},
+    "pir": {"id": "pir", "name": "Garage", "marketName": "USL-Motion", "state": "DISCONNECTED",
+            "isMotionDetected": False, "motionDetectedAt": 123, "glassBreakDetectedAt": None,
+            "batteryStatus": {"percentage": 60, "isLow": False}},
+}
+DATA = {"host": "192.168.1.1", "username": "ha", "password": "x", "port": 443, "verify_ssl": False}
+GET = "custom_components.protect_sensor_bridge.api.UniFiProtectClient.get_sensors"
+
+
+async def _setup(hass, data):
+    entry = MockConfigEntry(domain=DOMAIN, data=DATA, unique_id="192.168.1.1")
+    entry.add_to_hass(hass)
+    with patch(GET, return_value=data):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    return entry
+
+
+def _eid(hass, sensor_id, path, platform):
+    return er.async_get(hass).async_get_entity_id(platform, DOMAIN, f"{sensor_id}_{path}")
+
+
+async def test_all_sensor_types(hass: HomeAssistant) -> None:
+    await _setup(hass, copy.deepcopy(SENSORS))
+    st = lambda sid, path, p="sensor": hass.states.get(_eid(hass, sid, path, p))
+
+    # Luftqualität
+    assert st("aq1", "airQuality_co2_value").state == "612"
+    assert st("aq1", "airQuality_co2_value").attributes["unit_of_measurement"] == "ppm"
+    assert st("aq1", "airQuality_co2_value").attributes["status"] == "safe"
+    assert st("aq1", "airQuality_pm2p5_value").attributes["device_class"] == "pm25"
+    assert st("aq1", "airQuality_temperature_value").state == "21.4"
+    assert st("aq1", "airQuality_newThing_value").state == "7"          # unbekanntes Feld
+    assert _eid(hass, "aq1", "stats_temperature_value", "sensor") is None  # null -> keine Leiche
+    # Tür
+    assert st("door", "isOpened", "binary_sensor").state == "on"
+    assert st("door", "isOpened", "binary_sensor").attributes["device_class"] == "opening"
+    assert st("door", "tamperingDetectedAt", "binary_sensor").state == "off"
+    assert st("door", "batteryStatus_percentage").state == "88"
+    # Umwelt / Wasser
+    assert st("env", "stats_temperature_value").state == "12.5"
+    assert st("env", "stats_light_value").attributes["unit_of_measurement"] == "lx"
+    leak = st("env", "leakDetectedAt", "binary_sensor")
+    assert leak.state == "on" and leak.attributes["device_class"] == "moisture" and "seit" in leak.attributes
+    # Rauch/CO
+    assert st("smoke", "smokeDetectedAt", "binary_sensor").attributes["device_class"] == "smoke"
+    assert st("smoke", "coDetectedAt", "binary_sensor").state == "off"
+    assert st("smoke", "batteryStatus_isLow", "binary_sensor").state == "on"
+    # Getrennter Sensor -> nicht verfügbar, motionDetectedAt ignoriert
+    assert st("pir", "isMotionDetected", "binary_sensor").state == "unavailable"
+    assert st("pir", "glassBreakDetectedAt", "binary_sensor") is not None
+    assert _eid(hass, "pir", "motionDetectedAt", "binary_sensor") is None
+
+    # Geräte angelegt
+    from homeassistant.helpers import device_registry as dr
+    assert len(dr.async_entries_for_config_entry(dr.async_get(hass), hass.config_entries.async_entries(DOMAIN)[0].entry_id)) == 5
+
+
+async def test_update_and_new_values(hass: HomeAssistant) -> None:
+    entry = await _setup(hass, copy.deepcopy(SENSORS))
+    data = copy.deepcopy(SENSORS)
+    data["aq1"]["airQuality"]["co2"]["value"] = 1500
+    data["door"]["isOpened"] = False
+    data["door"]["stats"]["temperature"] = {"value": 19, "status": "neutral"}   # wird erst jetzt gemeldet
+    with patch(GET, return_value=data):
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+    assert hass.states.get(_eid(hass, "aq1", "airQuality_co2_value", "sensor")).state == "1500"
+    assert hass.states.get(_eid(hass, "door", "isOpened", "binary_sensor")).state == "off"
+    assert hass.states.get(_eid(hass, "door", "stats_temperature_value", "sensor")).state == "19"
+
+
+async def test_config_flow(hass: HomeAssistant) -> None:
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    assert result["type"] == "form"
+    with patch(GET, return_value={}):
+        r = await hass.config_entries.flow.async_configure(result["flow_id"], DATA)
+    assert r["errors"] == {"base": "no_devices"}
+    from custom_components.protect_sensor_bridge.api import InvalidAuth
+    with patch(GET, side_effect=InvalidAuth("x")):
+        r = await hass.config_entries.flow.async_configure(result["flow_id"], DATA)
+    assert r["errors"] == {"base": "invalid_auth"}
+    with patch(GET, return_value=copy.deepcopy(SENSORS)), \
+         patch("custom_components.protect_sensor_bridge.async_setup_entry", return_value=True):
+        r = await hass.config_entries.flow.async_configure(result["flow_id"], DATA)
+    assert r["type"] == "create_entry" and r["title"] == "Protect Sensor Bridge (192.168.1.1)"
+
+
+async def test_auth_failure_starts_reauth(hass: HomeAssistant) -> None:
+    from custom_components.protect_sensor_bridge.api import InvalidAuth
+    entry = MockConfigEntry(domain=DOMAIN, data=DATA, unique_id="192.168.1.1")
+    entry.add_to_hass(hass)
+    with patch(GET, side_effect=InvalidAuth("x")):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert entry.state is config_entries.ConfigEntryState.SETUP_ERROR
+    assert any(f["context"]["source"] == "reauth" for f in hass.config_entries.flow.async_progress())

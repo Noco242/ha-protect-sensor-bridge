@@ -1,0 +1,45 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sensor Bridge für UniFi Protect",
+        "description": "Zugangsdaten eines **lokalen** UniFi-OS-Benutzers ohne 2FA (Rolle mindestens „Nur Ansicht“ für Protect).",
+        "data": {
+          "host": "Host / IP der Konsole",
+          "username": "Benutzername",
+          "password": "Passwort",
+          "port": "Port",
+          "verify_ssl": "SSL-Zertifikat prüfen"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Erneut anmelden",
+        "description": "Die Anmeldung an der UniFi-Konsole ist fehlgeschlagen.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Konsole nicht erreichbar.",
+      "invalid_auth": "Anmeldung fehlgeschlagen (Passwort falsch oder 2FA aktiv – lokalen Benutzer ohne 2FA verwenden).",
+      "no_devices": "Anmeldung ok, aber in UniFi Protect sind keine Sensoren eingebunden.",
+      "unknown": "Unerwarteter Fehler, siehe Log."
+    },
+    "abort": {
+      "already_configured": "Diese Konsole ist bereits eingerichtet.",
+      "reauth_successful": "Erneute Anmeldung erfolgreich."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Optionen",
+        "data": {
+          "scan_interval": "Abfrageintervall (Sekunden)"
+        }
+      }
+    }
+  }
+}

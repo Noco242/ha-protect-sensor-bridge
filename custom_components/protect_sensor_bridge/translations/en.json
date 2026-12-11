@@ -1,0 +1,45 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sensor Bridge for UniFi Protect",
+        "description": "Credentials of a **local** UniFi OS user without 2FA (at least view-only for Protect).",
+        "data": {
+          "host": "Console host / IP",
+          "username": "Username",
+          "password": "Password",
+          "port": "Port",
+          "verify_ssl": "Verify SSL certificate"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate",
+        "description": "Login to the UniFi console failed.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach the console.",
+      "invalid_auth": "Login failed (wrong password or 2FA enabled – use a local user without 2FA).",
+      "no_devices": "Login ok, but no sensors are adopted in UniFi Protect.",
+      "unknown": "Unexpected error, see log."
+    },
+    "abort": {
+      "already_configured": "This console is already configured.",
+      "reauth_successful": "Re-authentication successful."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": {
+          "scan_interval": "Polling interval (seconds)"
+        }
+      }
+    }
+  }
+}
