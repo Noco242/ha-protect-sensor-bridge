@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.6.0
+
+- **Diagnostics**: the download now also contains the integration version, the state and
+  error of the last update, open repair notices and which entities were created from each
+  sensor. New: diagnostics for a single device. Username, password, console address and
+  MAC addresses are removed, also inside error messages.
+- **Logo**: wide logo for the integration page (light and dark), in addition to the icon.
+- **Error messages** of the integration are translated (English and German).
+- **Quality**: self-assessment against the Home Assistant Integration Quality Scale
+  (`quality_scale.yaml`): Bronze and Silver complete, Gold 20 of 21 rules.
+- **Automatic checks on GitHub**: tests (at least 95 % coverage) in addition to the HACS
+  and Home Assistant validators. Pushing a version tag creates the GitHub release
+  automatically.
+- Tests now cover the whole integration including the API client (100 % coverage).
+- Documentation: supported devices, options, data updates, examples, known limitations,
+  removal.
+
 ## 0.5.0
 
 - **Automatic discovery**: Home Assistant finds UniFi consoles with Protect on its own

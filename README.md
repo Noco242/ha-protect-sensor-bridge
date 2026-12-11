@@ -4,6 +4,7 @@
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
 [![Validate](https://github.com/noco242/ha-protect-sensor-bridge/actions/workflows/validate.yml/badge.svg)](https://github.com/noco242/ha-protect-sensor-bridge/actions/workflows/validate.yml)
+[![Tests](https://github.com/noco242/ha-protect-sensor-bridge/actions/workflows/tests.yml/badge.svg)](https://github.com/noco242/ha-protect-sensor-bridge/actions/workflows/tests.yml)
 
 Home Assistant integration that reads **all** sensors adopted in UniFi Protect,
 including values the official UniFi Protect integration does not (yet) provide.
@@ -11,6 +12,23 @@ The main use case is the **UP-AirQuality** (CO₂, AQI, VOC/TVOC, NOx, particula
 matter, vape index).
 
 > This project is not affiliated with Ubiquiti Inc. UniFi is a trademark of Ubiquiti Inc.
+
+## Supported devices
+
+Every device listed in UniFi Protect under **Sensors** is supported, for example:
+
+- **UP-AirQuality** (air quality sensor)
+- UniFi Protect contact sensors (doors, windows)
+- motion sensors, including glass break detection
+- environmental sensors (temperature, humidity, light) and leak sensors
+- smoke and CO alarms
+
+New sensor models work without an update as long as Protect reports their readings in
+the usual format (see *Features*).
+
+**Not supported:** cameras, doorbells, chimes, lights, locks and viewers. Use the
+official [UniFi Protect integration](https://www.home-assistant.io/integrations/unifiprotect/)
+for those. Both integrations can be used side by side.
 
 ## Features
 
@@ -97,6 +115,32 @@ If the IP of your console changes or you want to use another user:
 *Settings → Devices & services → Sensor Bridge for UniFi Protect → ⋮ → **Reconfigure***.
 All devices, entities, names and areas are kept. Leave the password empty to keep the current one.
 
+### Setup parameters
+
+| Field | Description |
+|---|---|
+| Address | IP address or host name of the UniFi console, optionally with port (`192.168.1.1:8443`) |
+| Username | Local UniFi OS user (no UI.com account, no 2FA) |
+| Password | Password of this user. It is only stored in Home Assistant. |
+
+### Options
+
+*Settings → Devices & services → Sensor Bridge for UniFi Protect → **Configure***
+
+| Option | Default | Range | Description |
+|---|---|---|---|
+| Polling interval | 5 s | 5 – 3600 s | How often the console is asked for new values |
+
+## Data updates
+
+The integration asks the console for all sensors at the polling interval (default every
+5 seconds), all in a single request. A changed door contact or a detected leak therefore
+shows up in Home Assistant after at most one interval.
+
+If the console cannot be reached, all entities become *unavailable* and a single entry is
+written to the log; another one follows when the console is back. A changed password
+starts the re-authentication dialog automatically.
+
 ## Repair notices
 
 The integration reports problems under *Settings → **Repairs*** with a short
@@ -119,6 +163,31 @@ Import with one click, then pick your sensors and your phone:
 
 The blueprints need the Home Assistant Companion app on your phone.
 
+## Use cases and examples
+
+- **Ventilate in time**: get a reminder when CO₂ in the office or bedroom is too high.
+- **Water damage**: an urgent alarm on the phone as soon as a leak sensor reports water.
+- **Air purifier or fan**: switch it on automatically when the air quality turns *poor*.
+- **Windows open**: pause the heating while a window contact is open.
+
+Example: switch on an air purifier while the air quality is poor.
+
+```yaml
+automation:
+  - alias: "Air purifier on when the air is poor"
+    triggers:
+      - trigger: state
+        entity_id: sensor.office_air_quality   # the "Air quality" sensor of your device
+        to: "poor"
+        for: "00:05:00"
+    actions:
+      - action: fan.turn_on
+        target:
+          entity_id: fan.air_purifier
+```
+
+The entity ID depends on the name of your sensor; you can find it on the device page.
+
 ## How it works
 
 The integration signs in to the console the same way the web interface does
@@ -127,13 +196,30 @@ runs locally, without the cloud. The official *Integration API* with an API key
 is not used because it does not return, for example, the `airQuality` object of
 the UP-AirQuality.
 
-**Note:** This interface is not officially documented and may change with
-Protect updates. Early access versions of Protect are not specifically supported.
+## Known limitations
+
+- The integration uses the **unofficial** interface of the UniFi Protect web interface.
+  It is not documented and may change with Protect updates. Early access versions of
+  Protect are not specifically supported. If the format changes, a repair notice tells you.
+- Values are **polled**, not pushed: changes appear after at most one polling interval
+  (default 5 s).
+- Only **local** UniFi OS users without two-factor authentication can sign in.
+  UI.com cloud accounts do not work.
+- If the IP address of the console changes, enter the new address via **Reconfigure**.
+  It is not taken over automatically.
+- Sensors removed from UniFi Protect are not deleted automatically (see *Repair notices*).
 
 ## Troubleshooting
 
 - *Sensor missing or detected incorrectly*: integration → ⋮ → **Download diagnostics**
-  and attach the file to an issue. Passwords and MAC addresses are removed.
+  (or the same on a single device) and attach the file to an
+  [issue](https://github.com/noco242/ha-protect-sensor-bridge/issues). The file contains
+  the raw sensor data, the entities created from it, open repair notices and the last
+  error. Username, password, the console address and MAC addresses are removed.
+- *All entities unavailable*: check that the console is reachable from Home Assistant
+  and that the address is still correct (**Reconfigure**).
+- *Login fails after it worked before*: the password was changed or 2FA was enabled
+  for the user. Home Assistant asks you to sign in again.
 - Test without Home Assistant:
   ```bash
   pip install aiohttp
@@ -141,12 +227,34 @@ Protect updates. Early access versions of Protect are not specifically supported
   ```
   The script lists all sensors and saves the raw data to `sensoren.json`.
 
+## Removing the integration
+
+1. *Settings → Devices & services → Sensor Bridge for UniFi Protect → ⋮ → **Delete***.
+   All devices and entities of the integration are removed.
+2. If installed via HACS: HACS → Sensor Bridge for UniFi Protect → ⋮ → **Remove**,
+   then restart Home Assistant.
+3. Optional: delete the local user you created for Home Assistant in UniFi OS.
+
+## Quality
+
+Custom integrations are not graded by Home Assistant. Measured against the official
+[Integration Quality Scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/),
+this integration fulfils all **Bronze** and **Silver** rules and 20 of 21 **Gold** rules
+(see [`quality_scale.yaml`](custom_components/protect_sensor_bridge/quality_scale.yaml)).
+Not yet done: following a changed console IP automatically.
+
+Every change is checked automatically with the HACS and Home Assistant validators and
+with the tests (at least 95 % test coverage).
+
 ## Development
 
 ```bash
-pip install pytest-homeassistant-custom-component
-pytest tests
+pip install -r requirements_test.txt
+pytest tests --cov=custom_components.protect_sensor_bridge
 ```
+
+Releases: set the version in `manifest.json`, add a section to `CHANGELOG.md`, then push a
+tag such as `v0.6.0`. GitHub creates the release (needed by HACS) automatically.
 
 ## License
 

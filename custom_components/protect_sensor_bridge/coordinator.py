@@ -87,13 +87,25 @@ class ProtectSensorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]])
         try:
             data = await self.client.get_sensors()
         except InvalidAuth as err:
-            raise ConfigEntryAuthFailed(str(err)) from err
+            raise ConfigEntryAuthFailed(
+                translation_domain=DOMAIN,
+                translation_key="auth_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err
         except CannotConnect as err:
-            raise UpdateFailed(str(err)) from err
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="cannot_connect",
+                translation_placeholders={"error": str(err)},
+            ) from err
         except UniFiProtectError as err:
             # Konsole antwortet, aber nicht im erwarteten Format
             self._issue("api_changed", "api_changed", ir.IssueSeverity.ERROR, {"error": str(err)})
-            raise UpdateFailed(str(err)) from err
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="unexpected_response",
+                translation_placeholders={"error": str(err)},
+            ) from err
         self._clear("api_changed")
         self._handle_new_and_removed(data)
         self._update_device_issues(data)

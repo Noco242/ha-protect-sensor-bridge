@@ -45,6 +45,15 @@ async def _setup(hass, data):
     return entry
 
 
+def _device(hass, entry, sensor_id):
+    """Gerät eines Sensors (funktioniert mit alten und neuen HA-Versionen)."""
+    from homeassistant.helpers import device_registry as dr
+    for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
+        if (DOMAIN, sensor_id) in device.identifiers:
+            return device
+    return None
+
+
 def _eid(hass, sensor_id, path, platform):
     return er.async_get(hass).async_get_entity_id(platform, DOMAIN, f"{sensor_id}_{path}")
 
@@ -336,8 +345,9 @@ async def test_prefill_from_official_integration(hass: HomeAssistant) -> None:
 
 
 async def test_new_and_removed_sensors(hass: HomeAssistant) -> None:
-    from homeassistant.helpers import device_registry as dr, issue_registry as ir
+    from homeassistant.helpers import issue_registry as ir
 
+    hass.config.language = "de"
     entry = await _setup(hass, copy.deepcopy(SENSORS))
     from homeassistant.components import persistent_notification as pn
     ids = lambda: set(pn._async_get_or_create_notifications(hass))  # noqa: SLF001
@@ -352,8 +362,8 @@ async def test_new_and_removed_sensors(hass: HomeAssistant) -> None:
         await hass.async_block_till_done()
     assert f"{DOMAIN}_new_kitchen" in ids()
     note = pn._async_get_or_create_notifications(hass)[f"{DOMAIN}_new_kitchen"]  # noqa: SLF001
-    reg = dr.async_get(hass)
-    kitchen = reg.async_get_device(identifiers={(DOMAIN, "kitchen")})
+    assert note["title"] == "Neuer UniFi-Protect-Sensor"
+    kitchen = _device(hass, entry, "kitchen")
     assert f"/config/devices/device/{kitchen.id}" in note["message"] and "Küche" in note["message"]
     assert hass.states.get(_eid(hass, "kitchen", "isOpened", "binary_sensor")).state == "off"
 
@@ -365,7 +375,7 @@ async def test_new_and_removed_sensors(hass: HomeAssistant) -> None:
         await hass.async_block_till_done()
     issues = ir.async_get(hass)
     issue = issues.async_get_issue(DOMAIN, f"{entry.entry_id}_removed_door")
-    door = reg.async_get_device(identifiers={(DOMAIN, "door")})
+    door = _device(hass, entry, "door")
     assert issue.translation_placeholders == {"name": "Haustür", "url": f"/config/devices/device/{door.id}"}
     assert await async_remove_config_entry_device(hass, entry, door) is True
     assert issues.async_get_issue(DOMAIN, f"{entry.entry_id}_removed_door") is None

@@ -36,7 +36,7 @@ try:
 
     UG_PER_M3 = UnitOfDensity.MICROGRAMS_PER_CUBIC_METER
     PPM = UnitOfRatio.PARTS_PER_MILLION
-except ImportError:  # ältere Home-Assistant-Versionen
+except ImportError:  # pragma: no cover - ältere Home-Assistant-Versionen
     from homeassistant.const import (
         CONCENTRATION_MICROGRAMS_PER_CUBIC_METER as UG_PER_M3,
         CONCENTRATION_PARTS_PER_MILLION as PPM,
@@ -47,6 +47,9 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import ProtectConfigEntry
 from .const import READING_GROUPS
 from .entity import ProtectSensorEntity, get_path
+
+# Alle Werte kommen aus einer gemeinsamen Abfrage -> keine Begrenzung nötig
+PARALLEL_UPDATES = 0
 
 M = SensorStateClass.MEASUREMENT
 UG = UG_PER_M3

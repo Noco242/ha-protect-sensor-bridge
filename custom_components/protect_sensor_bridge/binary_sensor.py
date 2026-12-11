@@ -24,6 +24,9 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import ProtectConfigEntry
 from .entity import ProtectSensorEntity, has_path
 
+# Alle Werte kommen aus einer gemeinsamen Abfrage -> keine Begrenzung nötig
+PARALLEL_UPDATES = 0
+
 D = BinarySensorDeviceClass
 
 

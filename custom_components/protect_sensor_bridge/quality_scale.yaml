@@ -1,0 +1,95 @@
+# Self-assessment against the Home Assistant Integration Quality Scale.
+# Custom integrations are not graded officially; this file documents which rules
+# this integration follows. Result: Bronze and Silver complete, Gold 20 of 21 rules.
+rules:
+  # Bronze
+  action-setup:
+    status: exempt
+    comment: The integration does not register service actions.
+  appropriate-polling: done
+  brands: done
+  common-modules: done
+  config-flow-test-coverage: done
+  config-flow: done
+  dependency-transparency:
+    status: done
+    comment: No external Python packages; the small API client lives in api.py.
+  docs-actions:
+    status: exempt
+    comment: The integration does not register service actions.
+  docs-conditions:
+    status: exempt
+    comment: The integration does not provide device conditions.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  docs-triggers:
+    status: exempt
+    comment: The integration does not provide device triggers.
+  entity-event-setup:
+    status: exempt
+    comment: Entities only use the coordinator and do not subscribe to events.
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup: done
+  unique-config-entry: done
+
+  # Silver
+  action-exceptions:
+    status: exempt
+    comment: The integration does not register service actions.
+  config-entry-unloading: done
+  docs-configuration-parameters: done
+  docs-installation-parameters: done
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable:
+    status: done
+    comment: Handled by the DataUpdateCoordinator (logs once when lost, once when back).
+  parallel-updates: done
+  reauthentication-flow: done
+  test-coverage: done
+
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery-update-info:
+    status: todo
+    comment: >-
+      Config entries are identified by the console address. Following an address
+      change from DHCP needs a stable console ID (e.g. its MAC address), which has
+      not been verified on real hardware yet.
+  discovery: done
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices: done
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default: done
+  entity-translations: done
+  exception-translations: done
+  icon-translations: done
+  reconfiguration-flow: done
+  repair-issues: done
+  stale-devices:
+    status: done
+    comment: >-
+      Sensors removed in UniFi Protect get a repair notice and can be deleted by the
+      user. They are not removed automatically, so a short console hiccup never
+      deletes devices that automations rely on.
+
+  # Platinum
+  async-dependency: done
+  inject-websession:
+    status: done
+    comment: The API client receives the aiohttp session created by Home Assistant.
+  strict-typing:
+    status: todo
+    comment: Type hints are used, but the code is not yet checked with mypy in strict mode.

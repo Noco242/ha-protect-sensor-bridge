@@ -4,3 +4,5 @@ __pycache__/
 .venv/
 venv*/
 sensoren.json
+.coverage
+coverage.xml

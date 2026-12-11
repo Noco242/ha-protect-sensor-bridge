@@ -438,5 +438,16 @@
       "title": "Sensor “{name}” was removed from UniFi Protect",
       "description": "The sensor **{name}** no longer exists in UniFi Protect. Its device is still in Home Assistant.\n\n- If you removed it on purpose: [open the device]({url}) → ⋮ next to “Download diagnostics” → **Remove device**.\n- If it should still be there: check it in the UniFi Protect app.\n\nThis notice disappears automatically once the device is deleted or the sensor is back."
     }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "Login to the UniFi console failed: {error}"
+    },
+    "cannot_connect": {
+      "message": "The UniFi console cannot be reached: {error}"
+    },
+    "unexpected_response": {
+      "message": "The UniFi console sent an unexpected response: {error}"
+    }
   }
 }

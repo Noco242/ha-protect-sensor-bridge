@@ -4,6 +4,7 @@
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
 [![Validate](https://github.com/noco242/ha-protect-sensor-bridge/actions/workflows/validate.yml/badge.svg)](https://github.com/noco242/ha-protect-sensor-bridge/actions/workflows/validate.yml)
+[![Tests](https://github.com/noco242/ha-protect-sensor-bridge/actions/workflows/tests.yml/badge.svg)](https://github.com/noco242/ha-protect-sensor-bridge/actions/workflows/tests.yml)
 
 Home-Assistant-Integration, die **alle** in UniFi Protect eingebundenen Sensoren
 ausliest, auch die Werte, die die offizielle UniFi-Protect-Integration (noch)
@@ -11,6 +12,23 @@ nicht liefert. Wichtigster Fall ist der **UP-AirQuality** (CO₂, AQI, VOC/TVOC,
 NOx, Feinstaub, Vape-Index).
 
 > Dieses Projekt ist nicht mit Ubiquiti Inc. verbunden. UniFi ist eine Marke von Ubiquiti Inc.
+
+## Unterstützte Geräte
+
+Unterstützt wird jedes Gerät, das in UniFi Protect unter **Sensoren** auftaucht, zum Beispiel:
+
+- **UP-AirQuality** (Luftqualitätssensor)
+- Kontaktsensoren von UniFi Protect (Türen, Fenster)
+- Bewegungsmelder, auch mit Glasbrucherkennung
+- Umweltsensoren (Temperatur, Luftfeuchtigkeit, Helligkeit) und Wassermelder
+- Rauch- und CO-Melder
+
+Neue Sensormodelle funktionieren ohne Update, solange Protect ihre Werte im üblichen
+Format liefert (siehe *Funktionen*).
+
+**Nicht unterstützt:** Kameras, Türklingeln, Gongs, Lampen, Schlösser und Viewer. Dafür gibt
+es die offizielle [UniFi-Protect-Integration](https://www.home-assistant.io/integrations/unifiprotect/).
+Beide Integrationen können gleichzeitig laufen.
 
 ## Funktionen
 
@@ -99,6 +117,32 @@ keine Berechtigung für Protect oder Protect nicht installiert.
 Alle Geräte, Entitäten, Namen und Bereiche bleiben erhalten. Bleibt das Passwortfeld leer,
 wird das bisherige Passwort behalten.
 
+### Angaben beim Einrichten
+
+| Feld | Bedeutung |
+|---|---|
+| Adresse | IP-Adresse oder Hostname der UniFi-Konsole, auf Wunsch mit Port (`192.168.1.1:8443`) |
+| Benutzername | Lokaler UniFi-OS-Benutzer (kein UI.com-Konto, ohne 2FA) |
+| Passwort | Passwort dieses Benutzers. Es wird nur in Home Assistant gespeichert. |
+
+### Optionen
+
+*Einstellungen → Geräte & Dienste → Sensor Bridge für UniFi Protect → **Konfigurieren***
+
+| Option | Standard | Bereich | Bedeutung |
+|---|---|---|---|
+| Abfrageintervall | 5 s | 5 – 3600 s | Wie oft die Konsole nach neuen Werten gefragt wird |
+
+## Wie oft kommen neue Werte?
+
+Die Integration fragt die Konsole im Abfrageintervall (Standard: alle 5 Sekunden) nach
+allen Sensoren, alles in einer einzigen Anfrage. Ein geöffnetes Fenster oder ein
+gemeldetes Leck ist also spätestens nach einem Intervall in Home Assistant zu sehen.
+
+Ist die Konsole nicht erreichbar, werden alle Entitäten *nicht verfügbar* und im Protokoll
+steht genau ein Eintrag; ein zweiter folgt, sobald sie wieder da ist. Wurde das Passwort
+geändert, startet Home Assistant von selbst die erneute Anmeldung.
+
 ## Reparatur-Hinweise
 
 Probleme meldet die Integration unter *Einstellungen → **Reparaturen***, jeweils mit
@@ -123,6 +167,31 @@ Mit einem Klick importieren, dann Sensoren und Handy auswählen:
 Die Blueprints brauchen die Home-Assistant-App auf dem Handy. Die Texte der Blueprints
 sind auf Englisch; Titel und Nachricht lassen sich beim CO₂-Blueprint beim Einrichten anpassen.
 
+## Anwendungsideen und Beispiele
+
+- **Rechtzeitig lüften**: Erinnerung, wenn der CO₂-Wert im Büro oder Schlafzimmer zu hoch ist.
+- **Wasserschaden**: sofortiger Alarm aufs Handy, sobald ein Wassermelder anschlägt.
+- **Luftreiniger oder Lüfter**: automatisch einschalten, wenn die Luftqualität *schlecht* wird.
+- **Fenster offen**: Heizung pausieren, solange ein Fensterkontakt offen ist.
+
+Beispiel: Luftreiniger einschalten, solange die Luft schlecht ist.
+
+```yaml
+automation:
+  - alias: "Luftreiniger an bei schlechter Luft"
+    triggers:
+      - trigger: state
+        entity_id: sensor.buro_luftqualitat   # der Sensor "Luftqualität" deines Geräts
+        to: "poor"                            # intern immer: good / moderate / poor
+        for: "00:05:00"
+    actions:
+      - action: fan.turn_on
+        target:
+          entity_id: fan.luftreiniger
+```
+
+Die Entitäts-ID hängt vom Namen deines Sensors ab; du findest sie auf der Geräteseite.
+
 ## Funktionsweise
 
 Die Integration meldet sich wie die Weboberfläche an der Konsole an
@@ -130,14 +199,32 @@ Die Integration meldet sich wie die Weboberfläche an der Konsole an
 läuft lokal, ohne Cloud. Die offizielle *Integration API* mit API-Key wird nicht
 genutzt, weil sie z. B. das `airQuality`-Objekt des UP-AirQuality nicht ausliefert.
 
-**Hinweis:** Diese Schnittstelle ist nicht offiziell dokumentiert und kann sich
-mit Protect-Updates ändern. Early-Access-Versionen von Protect werden nicht
-gezielt unterstützt.
+## Bekannte Grenzen
+
+- Die Integration nutzt die **inoffizielle** Schnittstelle der Protect-Weboberfläche. Sie
+  ist nicht dokumentiert und kann sich mit Protect-Updates ändern. Early-Access-Versionen
+  von Protect werden nicht gezielt unterstützt. Ändert sich das Format, meldet sich ein
+  Reparatur-Hinweis.
+- Die Werte werden **abgefragt**, nicht gesendet: Änderungen erscheinen spätestens nach
+  einem Abfrageintervall (Standard 5 s).
+- Anmelden können sich nur **lokale** UniFi-OS-Benutzer ohne Zwei-Faktor-Anmeldung.
+  UI.com-Cloud-Konten funktionieren nicht.
+- Ändert sich die IP-Adresse der Konsole, trägst du die neue Adresse über
+  **Neu konfigurieren** ein. Sie wird nicht automatisch übernommen.
+- Aus UniFi Protect entfernte Sensoren werden nicht automatisch gelöscht (siehe *Reparatur-Hinweise*).
 
 ## Fehlersuche
 
 - *Sensor fehlt oder wird falsch erkannt*: Integration → ⋮ → **Diagnose herunterladen**
-  und als Issue anhängen. Passwörter und MAC-Adressen werden dabei entfernt.
+  (oder dasselbe an einem einzelnen Gerät) und an ein
+  [Issue](https://github.com/noco242/ha-protect-sensor-bridge/issues) anhängen. Die Datei
+  enthält die Rohdaten der Sensoren, die daraus erzeugten Entitäten, offene
+  Reparatur-Hinweise und den letzten Fehler. Benutzername, Passwort, Adresse der Konsole
+  und MAC-Adressen werden entfernt.
+- *Alle Entitäten nicht verfügbar*: Prüfen, ob die Konsole von Home Assistant aus
+  erreichbar ist und die Adresse noch stimmt (**Neu konfigurieren**).
+- *Anmeldung klappt plötzlich nicht mehr*: Passwort geändert oder 2FA für den Benutzer
+  eingeschaltet. Home Assistant fragt dann von selbst nach der neuen Anmeldung.
 - Ohne Home Assistant testen:
   ```bash
   pip install aiohttp
@@ -145,12 +232,35 @@ gezielt unterstützt.
   ```
   Das Skript zeigt alle Sensoren und speichert die Rohdaten in `sensoren.json`.
 
+## Integration entfernen
+
+1. *Einstellungen → Geräte & Dienste → Sensor Bridge für UniFi Protect → ⋮ → **Löschen***.
+   Alle Geräte und Entitäten der Integration werden entfernt.
+2. Bei Installation über HACS: HACS → Sensor Bridge für UniFi Protect → ⋮ → **Entfernen**,
+   danach Home Assistant neu starten.
+3. Optional: den für Home Assistant angelegten lokalen Benutzer in UniFi OS löschen.
+
+## Qualität
+
+Eigene Integrationen werden von Home Assistant nicht offiziell bewertet. Gemessen an der
+offiziellen [Qualitätsskala](https://developers.home-assistant.io/docs/core/integration-quality-scale/)
+erfüllt diese Integration alle Regeln für **Bronze** und **Silber** sowie 20 von 21 Regeln
+für **Gold** (siehe [`quality_scale.yaml`](custom_components/protect_sensor_bridge/quality_scale.yaml)).
+Noch offen: eine geänderte IP der Konsole automatisch übernehmen.
+
+Jede Änderung wird automatisch mit den Prüfungen von HACS und Home Assistant sowie mit den
+Tests geprüft (mindestens 95 % Testabdeckung).
+
 ## Entwicklung
 
 ```bash
-pip install pytest-homeassistant-custom-component
-pytest tests
+pip install -r requirements_test.txt
+pytest tests --cov=custom_components.protect_sensor_bridge
 ```
+
+Neue Version veröffentlichen: Version in `manifest.json` setzen, Abschnitt in `CHANGELOG.md`
+ergänzen, dann einen Tag wie `v0.6.0` hochladen. GitHub erstellt das Release (das HACS
+braucht) automatisch.
 
 ## Lizenz
 
