@@ -23,6 +23,8 @@ jobs:
           cache-dependency-path: requirements_test.txt
       - name: Install test dependencies
         run: pip install -r requirements_test.txt
+      - name: Type check (mypy --strict)
+        run: mypy
       - name: Run tests (at least 95 % coverage)
         run: >-
           pytest tests

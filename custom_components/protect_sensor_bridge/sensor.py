@@ -37,7 +37,7 @@ try:
     UG_PER_M3 = UnitOfDensity.MICROGRAMS_PER_CUBIC_METER
     PPM = UnitOfRatio.PARTS_PER_MILLION
 except ImportError:  # pragma: no cover - ältere Home-Assistant-Versionen
-    from homeassistant.const import (
+    from homeassistant.const import (  # type: ignore[no-redef, unused-ignore]
         CONCENTRATION_MICROGRAMS_PER_CUBIC_METER as UG_PER_M3,
         CONCENTRATION_PARTS_PER_MILLION as PPM,
     )
@@ -46,6 +46,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import ProtectConfigEntry
 from .const import READING_GROUPS
+from .coordinator import ProtectSensorCoordinator
 from .entity import ProtectSensorEntity, get_path
 
 # Alle Werte kommen aus einer gemeinsamen Abfrage -> keine Begrenzung nötig
@@ -158,7 +159,7 @@ def discover(sensor: dict[str, Any]) -> list[tuple[tuple[str, ...], SensorEntity
         for key, item in obj.items():
             value = item.get("value") if isinstance(item, dict) else item
             if _numeric(value):
-                path = (group, key, "value") if isinstance(item, dict) else (group, key)
+                path: tuple[str, ...] = (group, key, "value") if isinstance(item, dict) else (group, key)
                 found.append((path, _reading_description(group, key)))
     for path, desc in FIXED:
         if _numeric(get_path(sensor, path)):
@@ -176,7 +177,7 @@ async def async_setup_entry(
 
     @callback
     def _add_new() -> None:
-        new: list[ProtectValueSensor] = []
+        new: list[SensorEntity] = []
         for sensor_id, sensor in (coordinator.data or {}).items():
             for path, desc in discover(sensor):
                 if (sensor_id, path) in known:
@@ -187,7 +188,7 @@ async def async_setup_entry(
                 known.add((sensor_id, ("rating",)))
                 new.append(ProtectAirQualityRating(coordinator, sensor_id, RATING, ("airQuality",)))
         if new:
-            async_add_entities(new)  # type: ignore[arg-type]
+            async_add_entities(new)
 
     _add_new()
     # Neue Geräte oder Werte, die erst später eine Zahl liefern, kommen automatisch dazu
@@ -213,7 +214,13 @@ class ProtectValueSensor(ProtectSensorEntity, SensorEntity):
 class ProtectAirQualityRating(ProtectSensorEntity, SensorEntity):
     """Ampel gut / mittel / schlecht für den UP-AirQuality."""
 
-    def __init__(self, coordinator, sensor_id, description, path) -> None:
+    def __init__(
+        self,
+        coordinator: ProtectSensorCoordinator,
+        sensor_id: str,
+        description: SensorEntityDescription,
+        path: tuple[str, ...],
+    ) -> None:
         super().__init__(coordinator, sensor_id, description, path)
         self._attr_unique_id = f"{sensor_id}_airQuality_rating"
 

@@ -1,0 +1,64 @@
+# Dashboard-Karte "Luftqualität" für die Sensor Bridge für UniFi Protect.
+# Nur eingebaute Karten, keine Zusatzinstallation nötig (Home Assistant 2024.12 oder neuer).
+#
+# So geht's: Dashboard bearbeiten → Karte hinzufügen → "Manuell" → alles hier einfügen.
+# Die Beispiele gehören zu einem Sensor namens "Büro". Heißt deiner anders, ersetze
+# überall "sensor.buro_" durch den Anfang deiner Entitäts-IDs (steht auf der Geräteseite),
+# z. B. "sensor.schlafzimmer_".
+type: vertical-stack
+cards:
+  - type: heading
+    heading: Luftqualität Büro
+    icon: mdi:air-filter
+  - type: tile
+    entity: sensor.buro_luftqualitat
+    name: Luftqualität
+  - type: conditional
+    conditions:
+      - condition: state
+        entity: sensor.buro_luftqualitat
+        state: poor
+    card:
+      type: markdown
+      content: >-
+        ### 🪟 Bitte lüften
+
+        Die Luft ist schlecht. Ausschlaggebend ist gerade
+        **{{ {'co2': 'CO₂', 'aqi': 'der Luftqualitätsindex', 'voc': 'VOC', 'tvoc': 'TVOC',
+        'nox': 'NOx', 'vape': 'Dampf (Vape)'}.get(state_attr('sensor.buro_luftqualitat', 'cause'),
+        'Feinstaub') }}**.
+  - type: gauge
+    entity: sensor.buro_co2
+    name: CO₂
+    unit: ppm
+    min: 400
+    max: 2000
+    needle: true
+    severity:
+      green: 400
+      yellow: 1000
+      red: 1400
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: tile
+        entity: sensor.buro_feinstaub_pm2_5
+        name: Feinstaub PM2.5
+      - type: tile
+        entity: sensor.buro_voc_index
+        name: VOC-Index
+      - type: tile
+        entity: sensor.buro_temperatur
+        name: Temperatur
+      - type: tile
+        entity: sensor.buro_luftfeuchtigkeit
+        name: Luftfeuchtigkeit
+  - type: history-graph
+    title: Verlauf (24 Stunden)
+    hours_to_show: 24
+    entities:
+      - entity: sensor.buro_co2
+        name: CO₂
+      - entity: sensor.buro_feinstaub_pm2_5
+        name: PM2.5

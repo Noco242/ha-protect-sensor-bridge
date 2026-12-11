@@ -14,7 +14,10 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit, urlparse
 
 import aiohttp
-import voluptuous as vol
+try:  # Home Assistant 2026.x: probatio ersetzt voluptuous (gleiche Schreibweise)
+    import probatio as vol
+except ImportError:  # pragma: no cover - ältere Home-Assistant-Versionen
+    import voluptuous as vol  # type: ignore[no-redef, unused-ignore]
 
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
@@ -33,7 +36,7 @@ if TYPE_CHECKING:  # nur für Typangaben; zur Laufzeit werden nur .ip / .ssdp_lo
     from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
     from homeassistant.helpers.service_info.ssdp import SsdpServiceInfo
 
-from . import create_client
+from . import ProtectConfigEntry, create_client
 from .api import (
     CannotConnect,
     InvalidAuth,
@@ -140,7 +143,7 @@ class ProtectSensorsConfigFlow(ConfigFlow, domain=DOMAIN):
         for domain in KNOWN_UNIFI_DOMAINS:
             for entry in self.hass.config_entries.async_entries(domain):
                 if host := entry.data.get(CONF_HOST):
-                    return host
+                    return str(host)
         return None
 
     # ── Automatisch gefunden (DHCP / SSDP) ──────────────────────────────────
@@ -388,7 +391,7 @@ class ProtectSensorsConfigFlow(ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry) -> OptionsFlow:
+    def async_get_options_flow(config_entry: ProtectConfigEntry) -> OptionsFlow:
         return ProtectSensorsOptionsFlow()
 
 

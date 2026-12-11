@@ -13,15 +13,20 @@ from datetime import UTC, datetime
 from typing import Any
 
 from homeassistant.components.binary_sensor import (
-    BinarySensorDeviceClass,
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
+
+try:  # Home Assistant 2026.x
+    from homeassistant.components.binary_sensor.const import BinarySensorDeviceClass
+except ImportError:  # pragma: no cover - ältere Home-Assistant-Versionen
+    from homeassistant.components.binary_sensor import BinarySensorDeviceClass  # type: ignore[attr-defined, unused-ignore]
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import ProtectConfigEntry
+from .coordinator import ProtectSensorCoordinator
 from .entity import ProtectSensorEntity, has_path
 
 # Alle Werte kommen aus einer gemeinsamen Abfrage -> keine Begrenzung nötig
@@ -107,7 +112,14 @@ async def async_setup_entry(
 
 
 class ProtectBinarySensor(ProtectSensorEntity, BinarySensorEntity):
-    def __init__(self, coordinator, sensor_id, description, path, is_timestamp: bool) -> None:
+    def __init__(
+        self,
+        coordinator: ProtectSensorCoordinator,
+        sensor_id: str,
+        description: BinarySensorEntityDescription,
+        path: tuple[str, ...],
+        is_timestamp: bool,
+    ) -> None:
         super().__init__(coordinator, sensor_id, description, path)
         self._is_timestamp = is_timestamp
 

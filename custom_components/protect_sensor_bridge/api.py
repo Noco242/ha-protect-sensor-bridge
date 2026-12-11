@@ -96,7 +96,8 @@ class UniFiProtectClient:
         self._base = f"https://{host}:{port}" if port != 443 else f"https://{host}"
         self._username = username
         self._password = password
-        self._ssl: bool | None = None if verify_ssl else False
+        # True = normale Zertifikatsprüfung, False = selbstsigniertes Zertifikat der Konsole erlauben
+        self._ssl: bool = verify_ssl
         self._csrf: str | None = None
         self._logged_in = False
 

@@ -61,6 +61,7 @@ the data the console provides:
   `cause` shows which reading is responsible.
 - The user interface and all entity names are available in English and German
   (depending on your Home Assistant language).
+- A ready-made **dashboard card** for air quality (see below).
 
 ## Requirements
 
@@ -163,6 +164,87 @@ Import with one click, then pick your sensors and your phone:
 
 The blueprints need the Home Assistant Companion app on your phone.
 
+## Dashboard card for air quality
+
+<img src="docs/dashboard_air_quality_en.png" alt="Dashboard card: air quality, ventilation hint, CO₂ gauge, readings and 24-hour history" width="360">
+
+A ready-made card for the UP-AirQuality, built from Home Assistant's own cards only
+(nothing to install): air quality traffic light, a *Time to ventilate* hint that only
+appears when the air is poor (with the cause), a CO₂ gauge (green below 1000 ppm,
+yellow up to 1400 ppm, red above), PM2.5, VOC index, temperature, humidity and a
+24-hour history.
+
+1. Open your dashboard → ✏️ **Edit** → **Add card** → **Manual**.
+2. Paste the YAML below (also in [`examples/dashboard_air_quality.en.yaml`](examples/dashboard_air_quality.en.yaml)).
+3. The example belongs to a sensor named **Office**. If yours has a different name,
+   replace every `sensor.office_` with the start of your entity IDs (shown on the device
+   page), e.g. `sensor.bedroom_`.
+
+<details>
+<summary>Show YAML</summary>
+
+```yaml
+type: vertical-stack
+cards:
+  - type: heading
+    heading: Office air quality
+    icon: mdi:air-filter
+  - type: tile
+    entity: sensor.office_air_quality
+    name: Air quality
+  - type: conditional
+    conditions:
+      - condition: state
+        entity: sensor.office_air_quality
+        state: poor
+    card:
+      type: markdown
+      content: >-
+        ### 🪟 Time to ventilate
+
+        The air is poor. The main cause right now is
+        **{{ {'co2': 'CO₂', 'aqi': 'the air quality index', 'voc': 'VOC', 'tvoc': 'TVOC',
+        'nox': 'NOx', 'vape': 'vapour (vape)'}.get(state_attr('sensor.office_air_quality', 'cause'),
+        'particulate matter') }}**.
+  - type: gauge
+    entity: sensor.office_co2
+    name: CO₂
+    unit: ppm
+    min: 400
+    max: 2000
+    needle: true
+    severity:
+      green: 400
+      yellow: 1000
+      red: 1400
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: tile
+        entity: sensor.office_pm2_5
+        name: PM2.5
+      - type: tile
+        entity: sensor.office_voc_index
+        name: VOC index
+      - type: tile
+        entity: sensor.office_temperature
+        name: Temperature
+      - type: tile
+        entity: sensor.office_humidity
+        name: Humidity
+  - type: history-graph
+    title: History (24 hours)
+    hours_to_show: 24
+    entities:
+      - entity: sensor.office_co2
+        name: CO₂
+      - entity: sensor.office_pm2_5
+        name: PM2.5
+```
+
+</details>
+
 ## Use cases and examples
 
 - **Ventilate in time**: get a reminder when CO₂ in the office or bedroom is too high.
@@ -239,17 +321,18 @@ the UP-AirQuality.
 
 Custom integrations are not graded by Home Assistant. Measured against the official
 [Integration Quality Scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/),
-this integration fulfils all **Bronze** and **Silver** rules and 20 of 21 **Gold** rules
-(see [`quality_scale.yaml`](custom_components/protect_sensor_bridge/quality_scale.yaml)).
+this integration fulfils all **Bronze** and **Silver** rules, 20 of 21 **Gold** rules and
+all **Platinum** rules (see [`quality_scale.yaml`](custom_components/protect_sensor_bridge/quality_scale.yaml)).
 Not yet done: following a changed console IP automatically.
 
-Every change is checked automatically with the HACS and Home Assistant validators and
-with the tests (at least 95 % test coverage).
+Every change is checked automatically with the HACS and Home Assistant validators, with
+strict type checking (mypy) and with the tests (at least 95 % test coverage).
 
 ## Development
 
 ```bash
 pip install -r requirements_test.txt
+mypy
 pytest tests --cov=custom_components.protect_sensor_bridge
 ```
 

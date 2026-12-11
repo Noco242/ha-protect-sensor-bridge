@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0
+
+- **Dashboard card for air quality**: ready-made card from built-in cards only (traffic
+  light, ventilation hint with cause, CO₂ gauge, readings, 24-hour history). In the README
+  and in `examples/` (English and German).
+- **Strict type checking**: the code is checked with mypy in strict mode on every change.
+  All Platinum rules of the Integration Quality Scale are now met (Gold: 20 of 21).
+- Compatible with the new validation library of Home Assistant 2026 (`probatio`), with a
+  fallback for older versions.
+
 ## 0.6.0
 
 - **Diagnostics**: the download now also contains the integration version, the state and

@@ -62,6 +62,7 @@ Daten der Konsole erkannt:
   Attribut `cause` („Ursache“) zeigt, welcher Wert verantwortlich ist.
 - Oberfläche und alle Entitätsnamen gibt es auf Deutsch und Englisch, passend zur
   eingestellten Sprache in Home Assistant.
+- Eine fertige **Dashboard-Karte** für die Luftqualität (siehe unten).
 
 ## Voraussetzungen
 
@@ -167,6 +168,87 @@ Mit einem Klick importieren, dann Sensoren und Handy auswählen:
 Die Blueprints brauchen die Home-Assistant-App auf dem Handy. Die Texte der Blueprints
 sind auf Englisch; Titel und Nachricht lassen sich beim CO₂-Blueprint beim Einrichten anpassen.
 
+## Dashboard-Karte für die Luftqualität
+
+<img src="docs/dashboard_air_quality_de.png" alt="Dashboard-Karte: Luftqualität, Lüften-Hinweis, CO₂-Tacho, Messwerte und 24-Stunden-Verlauf" width="360">
+
+Eine fertige Karte für den UP-AirQuality, nur aus eingebauten Karten von Home Assistant
+(nichts zu installieren): Ampel für die Luftqualität, ein Hinweis *Bitte lüften*, der nur
+bei schlechter Luft erscheint (mit Ursache), ein CO₂-Tacho (grün unter 1000 ppm, gelb bis
+1400 ppm, rot darüber), Feinstaub PM2.5, VOC-Index, Temperatur, Luftfeuchtigkeit und der
+Verlauf der letzten 24 Stunden.
+
+1. Dashboard öffnen → ✏️ **Bearbeiten** → **Karte hinzufügen** → **Manuell**.
+2. Den YAML-Text unten einfügen (auch in [`examples/dashboard_air_quality.de.yaml`](examples/dashboard_air_quality.de.yaml)).
+3. Das Beispiel gehört zu einem Sensor namens **Büro**. Heißt deiner anders, ersetze
+   überall `sensor.buro_` durch den Anfang deiner Entitäts-IDs (steht auf der Geräteseite),
+   z. B. `sensor.schlafzimmer_`.
+
+<details>
+<summary>YAML anzeigen</summary>
+
+```yaml
+type: vertical-stack
+cards:
+  - type: heading
+    heading: Luftqualität Büro
+    icon: mdi:air-filter
+  - type: tile
+    entity: sensor.buro_luftqualitat
+    name: Luftqualität
+  - type: conditional
+    conditions:
+      - condition: state
+        entity: sensor.buro_luftqualitat
+        state: poor
+    card:
+      type: markdown
+      content: >-
+        ### 🪟 Bitte lüften
+
+        Die Luft ist schlecht. Ausschlaggebend ist gerade
+        **{{ {'co2': 'CO₂', 'aqi': 'der Luftqualitätsindex', 'voc': 'VOC', 'tvoc': 'TVOC',
+        'nox': 'NOx', 'vape': 'Dampf (Vape)'}.get(state_attr('sensor.buro_luftqualitat', 'cause'),
+        'Feinstaub') }}**.
+  - type: gauge
+    entity: sensor.buro_co2
+    name: CO₂
+    unit: ppm
+    min: 400
+    max: 2000
+    needle: true
+    severity:
+      green: 400
+      yellow: 1000
+      red: 1400
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: tile
+        entity: sensor.buro_feinstaub_pm2_5
+        name: Feinstaub PM2.5
+      - type: tile
+        entity: sensor.buro_voc_index
+        name: VOC-Index
+      - type: tile
+        entity: sensor.buro_temperatur
+        name: Temperatur
+      - type: tile
+        entity: sensor.buro_luftfeuchtigkeit
+        name: Luftfeuchtigkeit
+  - type: history-graph
+    title: Verlauf (24 Stunden)
+    hours_to_show: 24
+    entities:
+      - entity: sensor.buro_co2
+        name: CO₂
+      - entity: sensor.buro_feinstaub_pm2_5
+        name: PM2.5
+```
+
+</details>
+
 ## Anwendungsideen und Beispiele
 
 - **Rechtzeitig lüften**: Erinnerung, wenn der CO₂-Wert im Büro oder Schlafzimmer zu hoch ist.
@@ -244,17 +326,18 @@ genutzt, weil sie z. B. das `airQuality`-Objekt des UP-AirQuality nicht ausliefe
 
 Eigene Integrationen werden von Home Assistant nicht offiziell bewertet. Gemessen an der
 offiziellen [Qualitätsskala](https://developers.home-assistant.io/docs/core/integration-quality-scale/)
-erfüllt diese Integration alle Regeln für **Bronze** und **Silber** sowie 20 von 21 Regeln
-für **Gold** (siehe [`quality_scale.yaml`](custom_components/protect_sensor_bridge/quality_scale.yaml)).
+erfüllt diese Integration alle Regeln für **Bronze** und **Silber**, 20 von 21 Regeln für
+**Gold** und alle Regeln für **Platin** (siehe [`quality_scale.yaml`](custom_components/protect_sensor_bridge/quality_scale.yaml)).
 Noch offen: eine geänderte IP der Konsole automatisch übernehmen.
 
-Jede Änderung wird automatisch mit den Prüfungen von HACS und Home Assistant sowie mit den
-Tests geprüft (mindestens 95 % Testabdeckung).
+Jede Änderung wird automatisch mit den Prüfungen von HACS und Home Assistant, mit einer
+strengen Typprüfung (mypy) und mit den Tests geprüft (mindestens 95 % Testabdeckung).
 
 ## Entwicklung
 
 ```bash
 pip install -r requirements_test.txt
+mypy
 pytest tests --cov=custom_components.protect_sensor_bridge
 ```
 

@@ -1,2 +1,4 @@
 # Test tools incl. a matching Home Assistant version (2026.10.4)
 pytest-homeassistant-custom-component==0.13.375
+# Strict type checking
+mypy==2.4.1

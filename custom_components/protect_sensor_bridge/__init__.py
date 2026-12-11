@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
+
 import aiohttp
 
 from homeassistant.config_entries import ConfigEntry
@@ -19,7 +22,7 @@ PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
 type ProtectConfigEntry = ConfigEntry[ProtectSensorCoordinator]
 
 
-def create_client(hass: HomeAssistant, data: dict) -> UniFiProtectClient:
+def create_client(hass: HomeAssistant, data: Mapping[str, Any]) -> UniFiProtectClient:
     """Eigene Session mit 'unsafe' Cookie-Jar, damit Cookies auch bei IP-Adressen gespeichert werden."""
     verify_ssl = data.get(CONF_VERIFY_SSL, False)
     session = async_create_clientsession(
@@ -48,7 +51,7 @@ async def _async_reload(hass: HomeAssistant, entry: ProtectConfigEntry) -> None:
     await hass.config_entries.async_reload(entry.entry_id)
 
 
-def _remove_issues(hass: HomeAssistant, entry: ConfigEntry) -> None:
+def _remove_issues(hass: HomeAssistant, entry: ProtectConfigEntry) -> None:
     for issue_id in issue_ids_for_entry(hass, entry.entry_id):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
 
@@ -60,7 +63,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ProtectConfigEntry) -> 
     return unloaded
 
 
-async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+async def async_remove_entry(hass: HomeAssistant, entry: ProtectConfigEntry) -> None:
     _remove_issues(hass, entry)
 
 

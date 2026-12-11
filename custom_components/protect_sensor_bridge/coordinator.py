@@ -54,7 +54,15 @@ def device_fields(sensor_id: str, sensor: dict[str, Any]) -> dict[str, Any]:
 
 def device_info(sensor_id: str, sensor: dict[str, Any]) -> DeviceInfo:
     """Geräteinfo für die Entitäten."""
-    return DeviceInfo(**device_fields(sensor_id, sensor))
+    fields = device_fields(sensor_id, sensor)
+    return DeviceInfo(
+        identifiers=fields["identifiers"],
+        connections=fields["connections"],
+        name=fields["name"],
+        manufacturer=fields["manufacturer"],
+        model=fields["model"],
+        sw_version=fields["sw_version"],
+    )
 
 
 def issue_ids_for_entry(hass: HomeAssistant, entry_id: str) -> list[str]:
@@ -68,6 +76,8 @@ def issue_ids_for_entry(hass: HomeAssistant, entry_id: str) -> list[str]:
 
 class ProtectSensorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     """Hält die aktuellen Sensordaten: {sensor_id: sensor_json}."""
+
+    config_entry: ConfigEntry
 
     def __init__(
         self, hass: HomeAssistant, entry: ConfigEntry, client: UniFiProtectClient
