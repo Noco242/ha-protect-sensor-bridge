@@ -1,0 +1,87 @@
+blueprint:
+  name: "Sensor Bridge: Water, smoke or CO alarm to phone"
+  description: >
+    Sends an urgent notification to your phone as soon as a UniFi Protect sensor
+    detects water, smoke, carbon monoxide, glass break or tampering.
+    On iPhone the message is sent as a **critical alert** (also sounds in silent mode,
+    if allowed in the app); on Android it uses the alarm channel.
+
+
+    Requires the integration **Sensor Bridge for UniFi Protect** and the
+    Home Assistant Companion app on your phone.
+  domain: automation
+  author: noco242
+  source_url: https://github.com/noco242/ha-protect-sensor-bridge/blob/main/blueprints/automation/protect_sensor_bridge/alarm_leak_smoke.yaml
+  homeassistant:
+    min_version: "2024.12.0"
+  input:
+    alarm_sensors:
+      name: Alarm sensors
+      description: Water, smoke, CO, glass break or tamper sensors of the Sensor Bridge.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: protect_sensor_bridge
+              domain: binary_sensor
+              device_class:
+                - moisture
+                - smoke
+                - carbon_monoxide
+                - safety
+                - tamper
+    notify_device:
+      name: Phone
+      description: Phone with the Home Assistant Companion app.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    critical:
+      name: Critical alert
+      description: Sound the alarm even if the phone is muted (iPhone) / use the alarm channel (Android).
+      default: true
+      selector:
+        boolean: {}
+
+mode: parallel
+max: 10
+
+variables:
+  critical: !input critical
+
+triggers:
+  - trigger: state
+    entity_id: !input alarm_sensors
+    from: "off"
+    to: "on"
+
+actions:
+  - variables:
+      sensor_name: "{{ state_attr(trigger.entity_id, 'friendly_name') | default(trigger.entity_id, true) }}"
+  - if:
+      - "{{ critical }}"
+    then:
+      - device_id: !input notify_device
+        domain: mobile_app
+        type: notify
+        title: "🚨 Alarm: {{ sensor_name }}"
+        message: "{{ sensor_name }} was triggered at {{ now().strftime('%H:%M') }}."
+        data:
+          ttl: 0
+          priority: high
+          channel: alarm_stream
+          push:
+            sound:
+              name: default
+              critical: 1
+              volume: 1.0
+    else:
+      - device_id: !input notify_device
+        domain: mobile_app
+        type: notify
+        title: "🚨 Alarm: {{ sensor_name }}"
+        message: "{{ sensor_name }} was triggered at {{ now().strftime('%H:%M') }}."
+        data:
+          ttl: 0
+          priority: high

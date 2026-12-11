@@ -4,12 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
-from .coordinator import ProtectSensorCoordinator
+from .coordinator import ProtectSensorCoordinator, device_info
 
 
 def get_path(data: dict[str, Any] | None, path: tuple[str, ...]) -> Any:
@@ -48,16 +46,7 @@ class ProtectSensorEntity(CoordinatorEntity[ProtectSensorCoordinator]):
         self._sensor_id = sensor_id
         self._path = path
         self._attr_unique_id = f"{sensor_id}_{'_'.join(path)}"
-        dev = coordinator.data[sensor_id]
-        mac = dev.get("mac")
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, sensor_id)},
-            connections={(CONNECTION_NETWORK_MAC, mac)} if mac else set(),
-            name=dev.get("name") or dev.get("marketName") or "UniFi Protect Sensor",
-            manufacturer="Ubiquiti",
-            model=dev.get("marketName") or dev.get("type"),
-            sw_version=dev.get("firmwareVersion"),
-        )
+        self._attr_device_info = device_info(sensor_id, coordinator.data[sensor_id])
 
     @property
     def device_data(self) -> dict[str, Any] | None:

@@ -7,7 +7,7 @@ import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
 from .api import UniFiProtectClient
@@ -62,3 +62,16 @@ async def async_unload_entry(hass: HomeAssistant, entry: ProtectConfigEntry) -> 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     _remove_issues(hass, entry)
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: ProtectConfigEntry, device: dr.DeviceEntry
+) -> bool:
+    """Löschen-Knopf am Gerät: nur erlaubt, wenn der Sensor nicht mehr in Protect ist."""
+    current = entry.runtime_data.data or {}
+    sensor_ids = [sid for (domain, sid) in device.identifiers if domain == DOMAIN]
+    if any(sid in current for sid in sensor_ids):
+        return False
+    for sid in sensor_ids:
+        ir.async_delete_issue(hass, DOMAIN, f"{entry.entry_id}_removed_{sid}")
+    return True

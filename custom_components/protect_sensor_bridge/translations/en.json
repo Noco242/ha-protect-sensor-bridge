@@ -1,5 +1,6 @@
 {
   "config": {
+    "flow_title": "UniFi console ({host})",
     "step": {
       "user": {
         "title": "Welcome to Sensor Bridge for UniFi Protect",
@@ -76,6 +77,10 @@
           "username": "The local user, not your UI.com e-mail address",
           "password": "Leave empty to keep the current password"
         }
+      },
+      "discovery_confirm": {
+        "title": "UniFi console found",
+        "description": "A UniFi console with UniFi Protect was found at **{host}**.\n\nShould Home Assistant read its sensors? In the next step you sign in with a **local user** (not your UI.com account)."
       }
     },
     "error": {
@@ -93,7 +98,8 @@
     "abort": {
       "already_configured": "This console is already configured.",
       "reauth_successful": "Re-authentication successful.",
-      "reconfigure_successful": "Connection updated. All sensors are kept."
+      "reconfigure_successful": "Connection updated. All sensors are kept.",
+      "not_unifi_os": "The device is not a UniFi console with UniFi Protect."
     }
   },
   "options": {
@@ -324,6 +330,19 @@
       },
       "signal": {
         "name": "Signal strength"
+      },
+      "air_quality_rating": {
+        "name": "Air quality",
+        "state": {
+          "good": "Good",
+          "moderate": "Moderate",
+          "poor": "Poor"
+        },
+        "state_attributes": {
+          "cause": {
+            "name": "Cause"
+          }
+        }
       }
     },
     "binary_sensor": {
@@ -414,6 +433,10 @@
     "api_changed": {
       "title": "UniFi Protect returns unexpected data",
       "description": "The console answers, but not in the expected format ({error}). This usually happens after a UniFi Protect update.\n\nPlease check for an update of **Sensor Bridge for UniFi Protect** in HACS. If there is none, please report it via “Learn more”."
+    },
+    "sensor_removed": {
+      "title": "Sensor “{name}” was removed from UniFi Protect",
+      "description": "The sensor **{name}** no longer exists in UniFi Protect. Its device is still in Home Assistant.\n\n- If you removed it on purpose: [open the device]({url}) → ⋮ next to “Download diagnostics” → **Remove device**.\n- If it should still be there: check it in the UniFi Protect app.\n\nThis notice disappears automatically once the device is deleted or the sensor is back."
     }
   }
 }

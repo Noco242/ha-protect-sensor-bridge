@@ -106,6 +106,41 @@ def _reading_description(group: str, key: str) -> SensorEntityDescription:
     )
 
 
+# ── Luftqualitäts-Ampel ─────────────────────────────────────────────────────
+# Ubiquiti bewertet jeden Messwert selbst (status). Daraus wird eine Gesamtnote:
+# der schlechteste Wert der luftrelevanten Messungen bestimmt die Ampel.
+RATING_OPTIONS = ["good", "moderate", "poor"]
+RATING_KEYS = ("aqi", "co2", "voc", "tvoc", "nox", "pm1p0", "pm2p5", "pm4p0", "pm10p0", "vape")
+STATUS_LEVEL = {
+    "safe": 0, "good": 0, "low": 0,
+    "neutral": 1, "moderate": 1, "medium": 1,
+    "high": 2, "unhealthy": 2, "very_high": 2, "poor": 2, "hazardous": 2,
+}
+RATING = SensorEntityDescription(
+    key="air_quality_rating",
+    translation_key="air_quality_rating",
+    device_class=SensorDeviceClass.ENUM,
+    options=RATING_OPTIONS,
+)
+
+
+def air_quality_rating(air: Any) -> tuple[str | None, str | None]:
+    """Gibt (Ampel, Ursache) zurück, z. B. ("poor", "co2")."""
+    if not isinstance(air, dict):
+        return None, None
+    worst_level, cause = -1, None
+    for key in RATING_KEYS:
+        item = air.get(key)
+        if not isinstance(item, dict) or not _numeric(item.get("value")):
+            continue
+        level = STATUS_LEVEL.get(str(item.get("status", "")).lower())
+        if level is not None and level > worst_level:
+            worst_level, cause = level, key
+    if worst_level < 0:
+        return None, None
+    return RATING_OPTIONS[worst_level], cause
+
+
 def _numeric(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
@@ -145,8 +180,11 @@ async def async_setup_entry(
                     continue
                 known.add((sensor_id, path))
                 new.append(ProtectValueSensor(coordinator, sensor_id, desc, path))
+            if isinstance(sensor.get("airQuality"), dict) and (sensor_id, ("rating",)) not in known:
+                known.add((sensor_id, ("rating",)))
+                new.append(ProtectAirQualityRating(coordinator, sensor_id, RATING, ("airQuality",)))
         if new:
-            async_add_entities(new)
+            async_add_entities(new)  # type: ignore[arg-type]
 
     _add_new()
     # Neue Geräte oder Werte, die erst später eine Zahl liefern, kommen automatisch dazu
@@ -167,3 +205,20 @@ class ProtectValueSensor(ProtectSensorEntity, SensorEntity):
             if status is not None:
                 return {"status": status}
         return None
+
+
+class ProtectAirQualityRating(ProtectSensorEntity, SensorEntity):
+    """Ampel gut / mittel / schlecht für den UP-AirQuality."""
+
+    def __init__(self, coordinator, sensor_id, description, path) -> None:
+        super().__init__(coordinator, sensor_id, description, path)
+        self._attr_unique_id = f"{sensor_id}_airQuality_rating"
+
+    @property
+    def native_value(self) -> str | None:
+        return air_quality_rating(self.raw_value)[0]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        cause = air_quality_rating(self.raw_value)[1]
+        return {"cause": cause} if cause else None

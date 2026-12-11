@@ -1,0 +1,110 @@
+blueprint:
+  name: "Sensor Bridge: CO₂ too high – time to ventilate"
+  description: >
+    Sends a notification to your phone when the CO₂ level measured by a
+    UniFi Protect air quality sensor (e.g. UP-AirQuality) stays above a
+    threshold. Optionally sends a second message when the air is good again.
+
+
+    Requires the integration **Sensor Bridge for UniFi Protect** and the
+    Home Assistant Companion app on your phone.
+  domain: automation
+  author: noco242
+  source_url: https://github.com/noco242/ha-protect-sensor-bridge/blob/main/blueprints/automation/protect_sensor_bridge/co2_ventilate.yaml
+  homeassistant:
+    min_version: "2024.12.0"
+  input:
+    co2_sensors:
+      name: CO₂ sensors
+      description: One or more CO₂ sensors of the Sensor Bridge.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: protect_sensor_bridge
+              domain: sensor
+              device_class: carbon_dioxide
+    threshold:
+      name: Threshold
+      description: Notify above this CO₂ level. 1000 ppm is a common recommendation.
+      default: 1000
+      selector:
+        number:
+          min: 600
+          max: 2500
+          step: 50
+          unit_of_measurement: ppm
+    delay:
+      name: Duration
+      description: The level must stay above the threshold this long (avoids alerts for short peaks).
+      default:
+        minutes: 2
+      selector:
+        duration: {}
+    notify_device:
+      name: Phone
+      description: Phone with the Home Assistant Companion app.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    title:
+      name: Title
+      default: "🪟 Please ventilate"
+      selector:
+        text: {}
+    message:
+      name: Message
+      description: "Placeholders: {{ room }} = name of the sensor, {{ value }} = CO₂ in ppm"
+      default: "CO₂ at {{ room }} is {{ value }} ppm."
+      selector:
+        text:
+          multiline: true
+    notify_when_good:
+      name: Notify when the air is good again
+      default: false
+      selector:
+        boolean: {}
+
+mode: queued
+max_exceeded: silent
+
+variables:
+  notify_when_good: !input notify_when_good
+
+triggers:
+  - trigger: numeric_state
+    entity_id: !input co2_sensors
+    above: !input threshold
+    for: !input delay
+    id: high
+  - trigger: numeric_state
+    entity_id: !input co2_sensors
+    below: !input threshold
+    for: !input delay
+    id: good
+
+actions:
+  - variables:
+      room: "{{ device_attr(device_id(trigger.entity_id), 'name') or state_attr(trigger.entity_id, 'friendly_name') }}"
+      value: "{{ trigger.to_state.state | int(0) }}"
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: high
+        sequence:
+          - device_id: !input notify_device
+            domain: mobile_app
+            type: notify
+            title: !input title
+            message: !input message
+      - conditions:
+          - condition: trigger
+            id: good
+          - "{{ notify_when_good }}"
+        sequence:
+          - device_id: !input notify_device
+            domain: mobile_app
+            type: notify
+            title: "✅ Air is good again"
+            message: "CO₂ at {{ room }} is back to {{ value }} ppm."

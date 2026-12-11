@@ -1,5 +1,6 @@
 {
   "config": {
+    "flow_title": "UniFi-Konsole ({host})",
     "step": {
       "user": {
         "title": "Willkommen bei der Sensor Bridge für UniFi Protect",
@@ -76,6 +77,10 @@
           "username": "Der lokale Benutzer, nicht deine UI.com-E-Mail-Adresse",
           "password": "Leer lassen = bisheriges Passwort behalten"
         }
+      },
+      "discovery_confirm": {
+        "title": "UniFi-Konsole gefunden",
+        "description": "Unter **{host}** wurde eine UniFi-Konsole mit UniFi Protect gefunden.\n\nSoll Home Assistant ihre Sensoren auslesen? Im nächsten Schritt meldest du dich mit einem **lokalen Benutzer** an (nicht mit deinem UI.com-Konto)."
       }
     },
     "error": {
@@ -93,7 +98,8 @@
     "abort": {
       "already_configured": "Diese Konsole ist bereits eingerichtet.",
       "reauth_successful": "Erneute Anmeldung erfolgreich.",
-      "reconfigure_successful": "Verbindung aktualisiert. Alle Sensoren bleiben erhalten."
+      "reconfigure_successful": "Verbindung aktualisiert. Alle Sensoren bleiben erhalten.",
+      "not_unifi_os": "Das Gerät ist keine UniFi-Konsole mit UniFi Protect."
     }
   },
   "options": {
@@ -324,6 +330,19 @@
       },
       "signal": {
         "name": "Signalstärke"
+      },
+      "air_quality_rating": {
+        "name": "Luftqualität",
+        "state": {
+          "good": "Gut",
+          "moderate": "Mittel",
+          "poor": "Schlecht"
+        },
+        "state_attributes": {
+          "cause": {
+            "name": "Ursache"
+          }
+        }
       }
     },
     "binary_sensor": {
@@ -414,6 +433,10 @@
     "api_changed": {
       "title": "UniFi Protect liefert unerwartete Daten",
       "description": "Die Konsole antwortet, aber nicht im erwarteten Format ({error}). Das passiert meist nach einem Update von UniFi Protect.\n\nBitte schau in HACS nach einem Update für **Sensor Bridge für UniFi Protect**. Gibt es keins, melde es bitte über „Mehr erfahren“."
+    },
+    "sensor_removed": {
+      "title": "Sensor „{name}“ wurde aus UniFi Protect entfernt",
+      "description": "Den Sensor **{name}** gibt es in UniFi Protect nicht mehr. Sein Gerät ist aber noch in Home Assistant.\n\n- Hast du ihn absichtlich entfernt? Dann [öffne das Gerät]({url}) → ⋮ neben „Diagnosedaten herunterladen“ → **Gerät entfernen**.\n- Sollte er noch da sein? Dann prüfe ihn in der UniFi-Protect-App.\n\nDieser Hinweis verschwindet von selbst, sobald das Gerät gelöscht oder der Sensor wieder da ist."
     }
   }
 }

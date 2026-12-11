@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+
+- **Automatic discovery**: Home Assistant finds UniFi consoles with Protect on its own
+  (DHCP and SSDP, only real consoles with Protect are reported). If the official UniFi
+  Protect or UniFi Network integration is set up, its address is pre-filled.
+- **Air quality traffic light** (good / moderate / poor) for air quality sensors, with
+  the reading responsible as attribute `cause`.
+- **New sensors**: notification with a link to the device to assign an area.
+- **Removed sensors**: repair notice; the old device can now be deleted.
+- **Blueprints**: CO₂ ventilation reminder, water/smoke/CO alarm, battery low reminder.
+
 ## 0.4.0
 
 - **Reconfigure**: change the console address or user without removing the integration.

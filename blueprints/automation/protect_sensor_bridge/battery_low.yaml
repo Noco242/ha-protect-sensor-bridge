@@ -1,0 +1,57 @@
+blueprint:
+  name: "Sensor Bridge: Battery low reminder"
+  description: >
+    Reminds you on your phone when the battery of a UniFi Protect sensor drops
+    below a threshold, so no alarm gets lost because of an empty battery.
+
+
+    Requires the integration **Sensor Bridge for UniFi Protect** and the
+    Home Assistant Companion app on your phone.
+  domain: automation
+  author: noco242
+  source_url: https://github.com/noco242/ha-protect-sensor-bridge/blob/main/blueprints/automation/protect_sensor_bridge/battery_low.yaml
+  homeassistant:
+    min_version: "2024.12.0"
+  input:
+    battery_sensors:
+      name: Battery sensors
+      description: Battery sensors of the Sensor Bridge (leave all selected).
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: protect_sensor_bridge
+              domain: sensor
+              device_class: battery
+    threshold:
+      name: Threshold
+      default: 15
+      selector:
+        number:
+          min: 5
+          max: 50
+          step: 5
+          unit_of_measurement: "%"
+    notify_device:
+      name: Phone
+      description: Phone with the Home Assistant Companion app.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+
+mode: queued
+
+triggers:
+  - trigger: numeric_state
+    entity_id: !input battery_sensors
+    below: !input threshold
+
+actions:
+  - variables:
+      device_name: "{{ device_attr(device_id(trigger.entity_id), 'name') or state_attr(trigger.entity_id, 'friendly_name') }}"
+  - device_id: !input notify_device
+    domain: mobile_app
+    type: notify
+    title: "🔋 Battery low"
+    message: "{{ device_name }}: battery at {{ trigger.to_state.state }} %. Please replace it soon."

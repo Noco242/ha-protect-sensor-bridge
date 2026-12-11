@@ -25,6 +25,7 @@ the data the console provides:
 | `isOpened` / `isMotionDetected` | Contact (door/window), motion |
 | `…DetectedAt` / `…TriggeredAt` | Leak, tamper, smoke, CO, glass break, alarm, … |
 | `bluetoothConnectionState.signalStrength` | Signal strength (disabled by default) |
+| `airQuality.*` (status of all readings) | **Air quality** traffic light: good / moderate / poor |
 
 - Values that are `null` are not created. They appear on their own as soon as
   the sensor reports a value.
@@ -32,6 +33,14 @@ the data the console provides:
   values without an update.
 - Ubiquiti's status (`safe`, `neutral`, `high`, …) is available as the `status`
   attribute on every reading. For detections, the time is in the `since` attribute.
+- **New sensors** you add in UniFi Protect appear automatically within seconds.
+  You get a notification with a link to the device, so you can assign an area right away.
+- **Removed sensors**: a repair notice tells you, and the old device can then be deleted
+  in Home Assistant (it is never deleted automatically, so a short console outage
+  cannot cost you names and areas).
+- The **air quality** sensor sums up Ubiquiti's own rating of all readings
+  (AQI, CO₂, VOC, NOx, particulate matter): the worst value decides. The attribute
+  `cause` shows which reading is responsible.
 - The user interface and all entity names are available in English and German
   (depending on your Home Assistant language).
 
@@ -61,7 +70,11 @@ Copy the folder `custom_components/protect_sensor_bridge` to
 
 ## Setup
 
-*Settings → Devices & services → Add integration → **Sensor Bridge for UniFi Protect***
+Usually Home Assistant **finds your console on its own** and shows it under
+*Settings → Devices & services* as *Discovered*. Just click **Add**.
+Otherwise: *Settings → Devices & services → Add integration → **Sensor Bridge for UniFi Protect***.
+If the official UniFi Protect or UniFi Network integration is already set up, the
+address is filled in for you.
 
 A wizard guides you through setup in three steps and checks every input right away:
 
@@ -92,6 +105,19 @@ explanation of what to do. The notices disappear on their own once the problem i
 - a sensor has been offline for more than 30 minutes
 - the battery of a sensor is low (10 % or less, or reported as low by Protect)
 - the console returns data in an unexpected format (e.g. after a Protect update)
+- a sensor was removed from UniFi Protect (with a link to delete the old device)
+
+## Ready-made automations (blueprints)
+
+Import with one click, then pick your sensors and your phone:
+
+| Blueprint | What it does | |
+|---|---|---|
+| CO₂ too high – time to ventilate | Notification when CO₂ stays above a threshold (default 1000 ppm), optionally when the air is good again | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://github.com/noco242/ha-protect-sensor-bridge/blob/main/blueprints/automation/protect_sensor_bridge/co2_ventilate.yaml) |
+| Water, smoke or CO alarm | Urgent notification (critical alert on iPhone, alarm channel on Android) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://github.com/noco242/ha-protect-sensor-bridge/blob/main/blueprints/automation/protect_sensor_bridge/alarm_leak_smoke.yaml) |
+| Battery low reminder | Reminder when a sensor battery drops below a threshold (default 15 %) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://github.com/noco242/ha-protect-sensor-bridge/blob/main/blueprints/automation/protect_sensor_bridge/battery_low.yaml) |
+
+The blueprints need the Home Assistant Companion app on your phone.
 
 ## How it works
 

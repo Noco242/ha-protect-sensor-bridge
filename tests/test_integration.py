@@ -262,3 +262,132 @@ async def test_reconfigure(hass: HomeAssistant) -> None:
     assert entry.title == "Protect Sensor Bridge (192.168.5.1)"
     # Entitäten bleiben dieselben
     assert _eid(hass, "aq1", "airQuality_co2_value", "sensor") == "sensor.buro_luft_co2"
+
+
+# ── v0.5.0 ──────────────────────────────────────────────────────────────────
+PROBE = "custom_components.protect_sensor_bridge.config_flow.probe_protect"
+
+
+async def test_air_quality_rating(hass: HomeAssistant) -> None:
+    from custom_components.protect_sensor_bridge.sensor import air_quality_rating
+
+    assert air_quality_rating({"co2": {"value": 500, "status": "safe"}}) == ("good", "co2")
+    assert air_quality_rating({"co2": {"value": 900, "status": "neutral"},
+                               "pm2p5": {"value": 3, "status": "safe"}}) == ("moderate", "co2")
+    assert air_quality_rating({"co2": {"value": 900, "status": "neutral"},
+                               "pm2p5": {"value": 80, "status": "high"}}) == ("poor", "pm2p5")
+    # Temperatur/Feuchte zählen nicht, unbekannte Status werden ignoriert
+    assert air_quality_rating({"humidity": {"value": 80, "status": "high"},
+                               "co2": {"value": 1, "status": "komisch"}}) == (None, None)
+
+    entry = await _setup(hass, copy.deepcopy(SENSORS))
+    eid = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, "aq1_airQuality_rating")
+    st = hass.states.get(eid)
+    assert st.state == "moderate" and st.attributes["options"] == ["good", "moderate", "poor"]  # VOC neutral
+    assert st.attributes["friendly_name"] == "Büro Luft Air quality"
+    # Kein Ampel-Sensor für Geräte ohne airQuality
+    assert er.async_get(hass).async_get_entity_id("sensor", DOMAIN, "door_airQuality_rating") is None
+    data = copy.deepcopy(SENSORS)
+    data["aq1"]["airQuality"]["co2"] = {"value": 2100, "status": "high"}
+    with patch(GET, return_value=data):
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+    st = hass.states.get(eid)
+    assert st.state == "poor" and st.attributes["cause"] == "co2"
+
+
+async def test_discovery_dhcp(hass: HomeAssistant) -> None:
+    try:
+        from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
+    except ImportError:
+        from homeassistant.components.dhcp import DhcpServiceInfo
+    info = DhcpServiceInfo(ip="192.168.1.1", hostname="udm", macaddress="e063da000000")
+
+    # Access Point o. Ä. -> stiller Abbruch
+    with patch(PROBE, return_value=False):
+        r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "dhcp"}, data=info)
+    assert r["type"] == "abort" and r["reason"] == "not_unifi_os"
+
+    with patch(PROBE, return_value=True):
+        r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "dhcp"}, data=info)
+    assert r["step_id"] == "discovery_confirm"
+    assert r["description_placeholders"] == {"host": "192.168.1.1"}
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {})
+    assert r["step_id"] == "credentials"
+    with patch(GET, return_value=copy.deepcopy(SENSORS)):
+        r = await hass.config_entries.flow.async_configure(r["flow_id"], {"username": "ha", "password": "x"})
+    with patch("custom_components.protect_sensor_bridge.async_setup_entry", return_value=True):
+        r = await hass.config_entries.flow.async_configure(r["flow_id"], {"scan_interval": 5})
+    assert r["type"] == "create_entry" and r["data"]["host"] == "192.168.1.1"
+
+    # Schon eingerichtet -> nicht noch einmal melden
+    with patch(PROBE, return_value=True):
+        r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "dhcp"}, data=info)
+    assert r["type"] == "abort" and r["reason"] == "already_configured"
+
+
+async def test_prefill_from_official_integration(hass: HomeAssistant) -> None:
+    MockConfigEntry(domain="unifiprotect", data={"host": "10.1.1.1"}).add_to_hass(hass)
+    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {})
+    assert r["step_id"] == "console"
+    key = next(k for k in r["data_schema"].schema if k == "host")
+    assert key.description == {"suggested_value": "10.1.1.1"}
+
+
+async def test_new_and_removed_sensors(hass: HomeAssistant) -> None:
+    from homeassistant.helpers import device_registry as dr, issue_registry as ir
+
+    entry = await _setup(hass, copy.deepcopy(SENSORS))
+    from homeassistant.components import persistent_notification as pn
+    ids = lambda: set(pn._async_get_or_create_notifications(hass))  # noqa: SLF001
+    assert not any(i.startswith(f"{DOMAIN}_new_") for i in ids())   # Ersteinrichtung: keine Flut
+
+    # Neuer Sensor kommt dazu
+    data = copy.deepcopy(SENSORS)
+    data["kitchen"] = {"id": "kitchen", "name": "Küche", "marketName": "USL-Entry", "state": "CONNECTED",
+                       "isOpened": False, "batteryStatus": {"percentage": 100, "isLow": False}}
+    with patch(GET, return_value=data):
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+    assert f"{DOMAIN}_new_kitchen" in ids()
+    note = pn._async_get_or_create_notifications(hass)[f"{DOMAIN}_new_kitchen"]  # noqa: SLF001
+    reg = dr.async_get(hass)
+    kitchen = reg.async_get_device(identifiers={(DOMAIN, "kitchen")})
+    assert f"/config/devices/device/{kitchen.id}" in note["message"] and "Küche" in note["message"]
+    assert hass.states.get(_eid(hass, "kitchen", "isOpened", "binary_sensor")).state == "off"
+
+    # Sensor verschwindet aus Protect -> Hinweis, Löschen erlaubt
+    from custom_components.protect_sensor_bridge import async_remove_config_entry_device
+    del data["door"]
+    with patch(GET, return_value=data):
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+    issues = ir.async_get(hass)
+    issue = issues.async_get_issue(DOMAIN, f"{entry.entry_id}_removed_door")
+    door = reg.async_get_device(identifiers={(DOMAIN, "door")})
+    assert issue.translation_placeholders == {"name": "Haustür", "url": f"/config/devices/device/{door.id}"}
+    assert await async_remove_config_entry_device(hass, entry, door) is True
+    assert issues.async_get_issue(DOMAIN, f"{entry.entry_id}_removed_door") is None
+    # Vorhandene Sensoren dürfen nicht gelöscht werden
+    assert await async_remove_config_entry_device(hass, entry, kitchen) is False
+
+    # Leere Antwort (Aussetzer) meldet nicht alles als entfernt
+    with patch(GET, return_value={}):
+        await entry.runtime_data.async_refresh()
+    assert issues.async_get_issue(DOMAIN, f"{entry.entry_id}_removed_kitchen") is None
+
+
+async def test_blueprints_valid(hass: HomeAssistant) -> None:
+    import pathlib
+    from homeassistant.components.blueprint import models
+    from homeassistant.components.automation.config import AUTOMATION_BLUEPRINT_SCHEMA
+    from homeassistant.util.yaml import load_yaml_dict
+
+    folder = pathlib.Path(__file__).parent.parent / "blueprints/automation/protect_sensor_bridge"
+    files = sorted(folder.glob("*.yaml"))
+    assert len(files) == 3
+    for f in files:
+        bp = models.Blueprint(load_yaml_dict(str(f)), expected_domain="automation",
+                              schema=AUTOMATION_BLUEPRINT_SCHEMA)
+        assert bp.metadata["source_url"].endswith(f.name)

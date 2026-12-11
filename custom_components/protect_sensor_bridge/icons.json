@@ -1,0 +1,14 @@
+{
+  "entity": {
+    "sensor": {
+      "air_quality_rating": {
+        "default": "mdi:air-filter",
+        "state": {
+          "good": "mdi:emoticon-happy-outline",
+          "moderate": "mdi:emoticon-neutral-outline",
+          "poor": "mdi:emoticon-sad-outline"
+        }
+      }
+    }
+  }
+}

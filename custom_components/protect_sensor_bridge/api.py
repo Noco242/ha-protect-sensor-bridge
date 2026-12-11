@@ -61,6 +61,25 @@ async def check_reachable(
         raise CannotConnect(str(err)) from err
 
 
+async def probe_protect(
+    session: aiohttp.ClientSession, host: str, port: int = 443
+) -> bool:
+    """True, wenn unter host:port eine UniFi-OS-Konsole mit Protect antwortet.
+
+    Ohne Anmeldung antwortet UniFi OS auf die Protect-Schnittstelle mit 401/403.
+    Andere Ubiquiti-Geräte (Access Points, Switches) haben diese Schnittstelle nicht.
+    """
+    base = f"https://{host}:{port}" if port != 443 else f"https://{host}"
+    try:
+        async with session.get(
+            base + SENSORS_PATH, ssl=False, timeout=aiohttp.ClientTimeout(total=10),
+            allow_redirects=False,
+        ) as resp:
+            return resp.status in (401, 403)
+    except (aiohttp.ClientError, TimeoutError):
+        return False
+
+
 class UniFiProtectClient:
     """Meldet sich an UniFi OS an und liest die Protect-Sensoren aus."""
 

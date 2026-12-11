@@ -10,8 +10,8 @@ Ablauf (jeder Schritt prüft sofort und erklärt Fehler verständlich):
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
-from urllib.parse import urlsplit
+from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit, urlparse
 
 import aiohttp
 import voluptuous as vol
@@ -29,6 +29,10 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
+if TYPE_CHECKING:  # nur für Typangaben; zur Laufzeit werden nur .ip / .ssdp_location gelesen
+    from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
+    from homeassistant.helpers.service_info.ssdp import SsdpServiceInfo
+
 from . import create_client
 from .api import (
     CannotConnect,
@@ -38,6 +42,7 @@ from .api import (
     ProtectNotFound,
     TwoFactorRequired,
     check_reachable,
+    probe_protect,
 )
 from .const import (
     CONF_SCAN_INTERVAL,
@@ -50,6 +55,8 @@ from .const import (
 )
 
 CLOUD_HOSTS = ("ui.com", "unifi.ui.com", "account.ui.com")
+# Offizielle Integrationen, aus denen die Adresse der Konsole übernommen werden kann
+KNOWN_UNIFI_DOMAINS = ("unifiprotect", "unifi")
 
 INTERVAL_SELECTOR = NumberSelector(
     NumberSelectorConfig(
@@ -128,6 +135,47 @@ class ProtectSensorsConfigFlow(ConfigFlow, domain=DOMAIN):
             return {CONF_HOST: "cannot_connect"}, host, port
         return {}, host, port
 
+    def _known_unifi_host(self) -> str | None:
+        """IP aus der offiziellen UniFi-Protect- oder UniFi-Network-Integration."""
+        for domain in KNOWN_UNIFI_DOMAINS:
+            for entry in self.hass.config_entries.async_entries(domain):
+                if host := entry.data.get(CONF_HOST):
+                    return host
+        return None
+
+    # ── Automatisch gefunden (DHCP / SSDP) ──────────────────────────────────
+    async def async_step_dhcp(self, discovery_info: DhcpServiceInfo) -> ConfigFlowResult:
+        return await self._async_discovered(discovery_info.ip)
+
+    async def async_step_ssdp(self, discovery_info: SsdpServiceInfo) -> ConfigFlowResult:
+        host = urlparse(discovery_info.ssdp_location or "").hostname
+        if not host:
+            return self.async_abort(reason="not_unifi_os")
+        return await self._async_discovered(host)
+
+    async def _async_discovered(self, host: str) -> ConfigFlowResult:
+        await self.async_set_unique_id(host)
+        self._abort_if_unique_id_configured()
+        if any(e.data.get(CONF_HOST) == host for e in self._async_current_entries()):
+            return self.async_abort(reason="already_configured")
+        # Nur echte Konsolen mit Protect melden, keine Access Points o. Ä.
+        if not await probe_protect(async_get_clientsession(self.hass, verify_ssl=False), host):
+            return self.async_abort(reason="not_unifi_os")
+        self._data.update({CONF_HOST: host, CONF_PORT: DEFAULT_PORT})
+        self.context["title_placeholders"] = {"host": host}
+        return await self.async_step_discovery_confirm()
+
+    async def async_step_discovery_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if user_input is not None:
+            return await self.async_step_credentials()
+        return self.async_show_form(
+            step_id="discovery_confirm",
+            description_placeholders={"host": self._data[CONF_HOST]},
+            last_step=False,
+        )
+
     # 1 ── Willkommen ──────────────────────────────────────────────────────────
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -151,10 +199,13 @@ class ProtectSensorsConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._data.update({CONF_HOST: host, CONF_PORT: port})
                 return await self.async_step_credentials()
 
+        suggested = user_input
+        if suggested is None and (known := self._known_unifi_host()):
+            suggested = {CONF_HOST: known}
         return self.async_show_form(
             step_id="console",
             data_schema=self.add_suggested_values_to_schema(
-                vol.Schema({vol.Required(CONF_HOST): TextSelector()}), user_input
+                vol.Schema({vol.Required(CONF_HOST): TextSelector()}), suggested
             ),
             errors=errors,
             last_step=False,
