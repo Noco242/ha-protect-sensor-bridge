@@ -92,7 +92,11 @@ kopieren und Home Assistant neu starten.
 
 Meist **findet Home Assistant die Konsole von selbst** und zeigt sie unter
 *Einstellungen → Geräte & Dienste* als *Entdeckt* an. Dann einfach auf **Hinzufügen** klicken.
-Sonst: *Einstellungen → Geräte & Dienste → Integration hinzufügen → **Sensor Bridge für UniFi Protect***.
+Sonst: *Einstellungen → Geräte & Dienste → Integration hinzufügen → **Sensor Bridge für UniFi Protect***
+oder über diesen Knopf:
+
+[![Integration hinzufügen](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=protect_sensor_bridge)
+
 Ist die offizielle Integration UniFi Protect oder UniFi Network schon eingerichtet,
 wird die Adresse automatisch vorausgefüllt.
 
@@ -163,10 +167,11 @@ Mit einem Klick importieren, dann Sensoren und Handy auswählen:
 |---|---|---|
 | CO₂ zu hoch – lüften | Benachrichtigung, wenn CO₂ über einem Grenzwert bleibt (Standard 1000 ppm), auf Wunsch auch, wenn die Luft wieder gut ist | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://github.com/noco242/ha-protect-sensor-bridge/blob/main/blueprints/automation/protect_sensor_bridge/co2_ventilate.yaml) |
 | Wasser-, Rauch- oder CO-Alarm | Dringende Benachrichtigung (kritischer Hinweis auf dem iPhone, Alarmkanal unter Android) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://github.com/noco242/ha-protect-sensor-bridge/blob/main/blueprints/automation/protect_sensor_bridge/alarm_leak_smoke.yaml) |
+| Tür oder Fenster zu lange offen | Benachrichtigung, wenn eine Tür oder ein Fenster offen bleibt (Standard 10 Minuten), auf Wunsch mit Erinnerungen; verschwindet vom Handy, sobald geschlossen wird | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://github.com/noco242/ha-protect-sensor-bridge/blob/main/blueprints/automation/protect_sensor_bridge/door_open_too_long.yaml) |
 | Batterie schwach | Erinnerung, wenn eine Sensorbatterie unter einen Grenzwert fällt (Standard 15 %) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://github.com/noco242/ha-protect-sensor-bridge/blob/main/blueprints/automation/protect_sensor_bridge/battery_low.yaml) |
 
 Die Blueprints brauchen die Home-Assistant-App auf dem Handy. Die Texte der Blueprints
-sind auf Englisch; Titel und Nachricht lassen sich beim CO₂-Blueprint beim Einrichten anpassen.
+sind auf Englisch; Titel und Nachricht lassen sich beim CO₂- und beim Tür-Blueprint beim Einrichten anpassen.
 
 ## Dashboard-Karte für die Luftqualität
 
@@ -344,6 +349,14 @@ pytest tests --cov=custom_components.protect_sensor_bridge
 Neue Version veröffentlichen: Version in `manifest.json` setzen, Abschnitt in `CHANGELOG.md`
 ergänzen, dann einen Tag wie `v0.6.0` hochladen. GitHub erstellt das Release (das HACS
 braucht) automatisch.
+
+## Hilfe und Mitmachen
+
+- Fehler gefunden oder eine Idee? Öffne ein [Issue](https://github.com/noco242/ha-protect-sensor-bridge/issues/new/choose)
+  – das Formular fragt alles Nötige ab. Bitte die Diagnosedatei anhängen.
+- Sicherheitsproblem? Bitte nicht öffentlich melden, siehe [SECURITY.md](SECURITY.md).
+- Lust, beim Code oder einem neuen Sensormodell zu helfen? Siehe [CONTRIBUTING.md](CONTRIBUTING.md)
+  (auf Englisch, Fragen auf Deutsch sind willkommen).
 
 ## Lizenz
 

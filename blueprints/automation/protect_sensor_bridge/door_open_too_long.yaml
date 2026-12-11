@@ -1,0 +1,134 @@
+blueprint:
+  name: "Sensor Bridge: Door or window open too long"
+  description: >
+    Sends a notification to your phone when a door or window with a UniFi Protect
+    sensor stays open longer than you set. Optionally reminds you again at an
+    interval while it is still open. When it is closed, the notification is
+    removed from your phone automatically.
+
+
+    Requires the integration **Sensor Bridge for UniFi Protect** and the
+    Home Assistant Companion app on your phone.
+  domain: automation
+  author: noco242
+  source_url: https://github.com/noco242/ha-protect-sensor-bridge/blob/main/blueprints/automation/protect_sensor_bridge/door_open_too_long.yaml
+  homeassistant:
+    min_version: "2024.12.0"
+  input:
+    contact_sensors:
+      name: Door and window sensors
+      description: One or more open/closed sensors of the Sensor Bridge.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: protect_sensor_bridge
+              domain: binary_sensor
+              device_class:
+                - opening
+                - door
+                - window
+                - garage_door
+    open_for:
+      name: Open for
+      description: Notify when it has been open this long.
+      default:
+        minutes: 10
+      selector:
+        duration: {}
+    repeat_every:
+      name: Remind again every (minutes)
+      description: 0 = only one notification.
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 240
+          step: 5
+          unit_of_measurement: min
+    notify_device:
+      name: Phone
+      description: Phone with the Home Assistant Companion app.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    title:
+      name: Title
+      default: "🚪 Still open"
+      selector:
+        text: {}
+    message:
+      name: Message
+      description: "Placeholders: {{ room }} = name of the sensor, {{ minutes }} = minutes open"
+      default: "{{ room }} has been open for {{ minutes }} minutes."
+      selector:
+        text:
+          multiline: true
+
+mode: parallel
+max: 20
+
+variables:
+  repeat_every: !input repeat_every
+  open_for: !input open_for
+  open_for_seconds: >
+    {{ (open_for.days | default(0)) * 86400 + (open_for.hours | default(0)) * 3600
+       + (open_for.minutes | default(0)) * 60 + (open_for.seconds | default(0)) }}
+
+triggers:
+  - trigger: state
+    entity_id: !input contact_sensors
+    to: "on"
+    for: !input open_for
+    id: open
+  - trigger: state
+    entity_id: !input contact_sensors
+    from: "on"
+    to: "off"
+    id: closed
+
+actions:
+  - variables:
+      room: "{{ device_attr(device_id(trigger.entity_id), 'name') or state_attr(trigger.entity_id, 'friendly_name') }}"
+      tag: "{{ 'protect_sensor_bridge_open_' ~ trigger.entity_id }}"
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: open
+        sequence:
+          - repeat:
+              sequence:
+                - variables:
+                    minutes: "{{ ((now() - states[trigger.entity_id].last_changed).total_seconds() / 60) | round(0) | int }}"
+                - device_id: !input notify_device
+                  domain: mobile_app
+                  type: notify
+                  title: !input title
+                  message: !input message
+                  data:
+                    tag: "{{ tag }}"
+                - condition: template
+                  value_template: "{{ repeat_every | float(0) > 0 }}"
+                # Bis zur nächsten Erinnerung warten – oder bis geschlossen wird
+                - wait_template: "{{ is_state(trigger.entity_id, 'off') }}"
+                  timeout:
+                    seconds: "{{ (repeat_every | float(0) * 60) | int }}"
+              until:
+                - condition: template
+                  value_template: "{{ wait is not defined or wait.completed or is_state(trigger.entity_id, 'off') }}"
+      - conditions:
+          - condition: trigger
+            id: closed
+          # Nur aufräumen, wenn es lange genug offen war (also eine Nachricht kam)
+          - condition: template
+            value_template: >
+              {{ (as_timestamp(trigger.to_state.last_changed)
+                  - as_timestamp(trigger.from_state.last_changed)) >= open_for_seconds | float(0) }}
+        sequence:
+          - device_id: !input notify_device
+            domain: mobile_app
+            type: notify
+            message: clear_notification
+            data:
+              tag: "{{ tag }}"

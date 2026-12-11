@@ -1,0 +1,62 @@
+name: Bug report / Fehler melden
+description: Something does not work as expected. / Etwas funktioniert nicht wie erwartet.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! English or German is fine. / Danke fürs Melden! Deutsch oder Englisch ist beides okay.
+
+        **Please never post passwords or tokens.** The diagnostics file below hides them automatically.
+        **Bitte nie Passwörter oder Tokens posten.** Die Diagnosedatei unten blendet sie automatisch aus.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened? / Was ist passiert?
+      description: What did you expect and what happened instead? / Was hast du erwartet, was ist stattdessen passiert?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Integration version / Version der Integration
+      description: Settings → Devices & services → Sensor Bridge for UniFi Protect
+      placeholder: "0.8.0"
+    validations:
+      required: true
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+      description: Settings → About / Einstellungen → Über
+      placeholder: "2026.12.1"
+    validations:
+      required: true
+  - type: input
+    id: console
+    attributes:
+      label: UniFi console and Protect version / UniFi-Konsole und Protect-Version
+      placeholder: "UDM Pro, Protect 6.1.79"
+    validations:
+      required: true
+  - type: input
+    id: sensors
+    attributes:
+      label: Affected sensors / Betroffene Sensoren
+      placeholder: "UP-AirQuality, USL-Entry"
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics file / Diagnosedatei
+      description: |
+        Device page of the sensor → ⋮ → **Download diagnostics**, then drag the file here.
+        Geräteseite des Sensors → ⋮ → **Diagnosedaten herunterladen**, dann die Datei hierher ziehen.
+      placeholder: Drop the .json file here / .json-Datei hier hineinziehen
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log entries / Protokolleinträge
+      description: Settings → System → Logs, search for "protect_sensor_bridge". / Einstellungen → System → Protokolle, nach „protect_sensor_bridge“ suchen.
+      render: text

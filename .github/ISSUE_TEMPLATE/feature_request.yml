@@ -1,0 +1,18 @@
+name: Idea or new sensor / Idee oder neuer Sensor
+description: Suggest an improvement or support for another sensor. / Verbesserung oder einen weiteren Sensor vorschlagen.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like? / Was wünschst du dir?
+      description: Describe what you want to do with it, not only how. / Beschreibe, wofür du es nutzen willst, nicht nur wie.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics file (for new sensors) / Diagnosedatei (bei neuen Sensoren)
+      description: |
+        For an unsupported sensor or value, the diagnostics file shows which data the console sends.
+        Bei einem neuen Sensor oder Messwert zeigt die Diagnosedatei, welche Daten die Konsole schickt.

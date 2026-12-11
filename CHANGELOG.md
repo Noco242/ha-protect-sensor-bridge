@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.8.0
+
+- **New blueprint “Door or window open too long”**: notification after a set time,
+  optional reminders, and the notification disappears from the phone when it is closed.
+- **“Add integration” button** in the README that opens the setup directly in your
+  Home Assistant.
+- **Bug report and idea forms** on GitHub that ask for everything needed (versions,
+  console, diagnostics file).
+- **SECURITY.md** (report security problems privately) and **CONTRIBUTING.md**
+  (development setup and guidelines), pull request checklist.
+- **Dependabot** suggests updates for the test tools and GitHub actions every week.
+- Social preview image for shared links (`docs/social_preview.png`).
+- Blueprint tests now check every blueprint as a complete automation, exactly like
+  Home Assistant does when saving.
+
 ## 0.7.0
 
 - **Dashboard card for air quality**: ready-made card from built-in cards only (traffic

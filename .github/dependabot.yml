@@ -1,0 +1,15 @@
+# Schlägt automatisch neue Versionen der Werkzeuge vor; die Tests laufen dann von selbst mit.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci"
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "test"

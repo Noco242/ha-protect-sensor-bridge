@@ -91,7 +91,11 @@ Copy the folder `custom_components/protect_sensor_bridge` to
 
 Usually Home Assistant **finds your console on its own** and shows it under
 *Settings → Devices & services* as *Discovered*. Just click **Add**.
-Otherwise: *Settings → Devices & services → Add integration → **Sensor Bridge for UniFi Protect***.
+Otherwise: *Settings → Devices & services → Add integration → **Sensor Bridge for UniFi Protect***,
+or use this button:
+
+[![Add integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=protect_sensor_bridge)
+
 If the official UniFi Protect or UniFi Network integration is already set up, the
 address is filled in for you.
 
@@ -160,6 +164,7 @@ Import with one click, then pick your sensors and your phone:
 |---|---|---|
 | CO₂ too high – time to ventilate | Notification when CO₂ stays above a threshold (default 1000 ppm), optionally when the air is good again | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://github.com/noco242/ha-protect-sensor-bridge/blob/main/blueprints/automation/protect_sensor_bridge/co2_ventilate.yaml) |
 | Water, smoke or CO alarm | Urgent notification (critical alert on iPhone, alarm channel on Android) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://github.com/noco242/ha-protect-sensor-bridge/blob/main/blueprints/automation/protect_sensor_bridge/alarm_leak_smoke.yaml) |
+| Door or window open too long | Notification when a door or window stays open (default 10 minutes), optional reminders; removed from the phone when closed | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://github.com/noco242/ha-protect-sensor-bridge/blob/main/blueprints/automation/protect_sensor_bridge/door_open_too_long.yaml) |
 | Battery low reminder | Reminder when a sensor battery drops below a threshold (default 15 %) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://github.com/noco242/ha-protect-sensor-bridge/blob/main/blueprints/automation/protect_sensor_bridge/battery_low.yaml) |
 
 The blueprints need the Home Assistant Companion app on your phone.
@@ -338,6 +343,13 @@ pytest tests --cov=custom_components.protect_sensor_bridge
 
 Releases: set the version in `manifest.json`, add a section to `CHANGELOG.md`, then push a
 tag such as `v0.6.0`. GitHub creates the release (needed by HACS) automatically.
+
+## Help and contributing
+
+- Found a bug or have an idea? Open an [issue](https://github.com/noco242/ha-protect-sensor-bridge/issues/new/choose)
+  – the form tells you what is needed. Please attach the diagnostics file.
+- Security problem? Please report it privately, see [SECURITY.md](SECURITY.md).
+- Want to help with code or a new sensor model? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

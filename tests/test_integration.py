@@ -391,13 +391,47 @@ async def test_new_and_removed_sensors(hass: HomeAssistant) -> None:
 async def test_blueprints_valid(hass: HomeAssistant) -> None:
     import pathlib
     from homeassistant.components.blueprint import models
-    from homeassistant.components.automation.config import AUTOMATION_BLUEPRINT_SCHEMA
+    from homeassistant.components.automation.config import (
+        AUTOMATION_BLUEPRINT_SCHEMA,
+        async_validate_config_item,
+    )
+    from homeassistant.components.blueprint.models import BlueprintInputs
+    from homeassistant.components.device_automation import action as device_action
+
+    sent_to_phone: list[dict] = []
+
+    async def _phone_action(hass: HomeAssistant, config: dict) -> dict:
+        # Die Handy-Komponente braucht Zusatzpakete, die es hier nicht gibt.
+        # Darum nur prüfen, dass jede Handy-Aktion eine Nachricht hat.
+        assert config["domain"] == "mobile_app" and config["type"] == "notify"
+        assert "message" in config
+        sent_to_phone.append(config)
+        return config
     from homeassistant.util.yaml import load_yaml_dict
 
     folder = pathlib.Path(__file__).parent.parent / "blueprints/automation/protect_sensor_bridge"
     files = sorted(folder.glob("*.yaml"))
-    assert len(files) == 3
+    assert len(files) == 4
     for f in files:
         bp = models.Blueprint(load_yaml_dict(str(f)), expected_domain="automation",
                               schema=AUTOMATION_BLUEPRINT_SCHEMA)
         assert bp.metadata["source_url"].endswith(f.name)
+        # Mit Beispielwerten befüllen und als fertige Automation prüfen
+        # (findet z. B. Vorlagen an Stellen, an denen Home Assistant keine erlaubt)
+        inputs = {}
+        for key, spec in bp.inputs.items():
+            if "default" in spec:
+                continue
+            sel = spec["selector"]
+            if "entity" in sel:
+                domain = sel["entity"]["filter"][0]["domain"]
+                domain = domain[0] if isinstance(domain, list) else domain
+                inputs[key] = [f"{domain}.beispiel"]
+            elif "device" in sel:
+                inputs[key] = "0123456789abcdef0123456789abcdef"
+        substituted = BlueprintInputs(
+            bp, {"use_blueprint": {"path": f.name, "input": inputs}}
+        ).async_substitute()
+        with patch.object(device_action, "async_validate_action_config", _phone_action):
+            await async_validate_config_item(hass, f.stem, substituted)
+    assert len(sent_to_phone) >= len(files)
