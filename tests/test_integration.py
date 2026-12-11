@@ -70,7 +70,7 @@ async def test_all_sensor_types(hass: HomeAssistant) -> None:
     assert st("env", "stats_temperature_value").state == "12.5"
     assert st("env", "stats_light_value").attributes["unit_of_measurement"] == "lx"
     leak = st("env", "leakDetectedAt", "binary_sensor")
-    assert leak.state == "on" and leak.attributes["device_class"] == "moisture" and "seit" in leak.attributes
+    assert leak.state == "on" and leak.attributes["device_class"] == "moisture" and "since" in leak.attributes
     # Rauch/CO
     assert st("smoke", "smokeDetectedAt", "binary_sensor").attributes["device_class"] == "smoke"
     assert st("smoke", "coDetectedAt", "binary_sensor").state == "off"
@@ -176,3 +176,89 @@ async def test_auth_failure_starts_reauth(hass: HomeAssistant) -> None:
     assert entry.state is config_entries.ConfigEntryState.SETUP_ERROR
     assert any(f["context"]["source"] == "reauth" for f in hass.config_entries.flow.async_progress())
 
+
+async def test_entity_names_translated(hass: HomeAssistant) -> None:
+    await _setup(hass, copy.deepcopy(SENSORS))
+    name = lambda sid, path, p="sensor": hass.states.get(_eid(hass, sid, path, p)).attributes["friendly_name"]
+    assert name("aq1", "airQuality_pm2p5_value") == "Büro Luft PM2.5"
+    assert name("aq1", "airQuality_aqi_value") == "Büro Luft Air quality index"
+    assert name("aq1", "airQuality_newThing_value") == "Büro Luft newThing"   # unbekannt: Rohname
+    assert name("door", "isOpened", "binary_sensor") == "Haustür Contact"
+    assert name("env", "leakDetectedAt", "binary_sensor") == "Keller Leak"
+
+
+async def test_repairs(hass: HomeAssistant) -> None:
+    from datetime import timedelta
+    from homeassistant.helpers import issue_registry as ir
+    from homeassistant.util import dt as dt_util
+
+    entry = await _setup(hass, copy.deepcopy(SENSORS))
+    coord = entry.runtime_data
+    reg = ir.async_get(hass)
+    iid = lambda s: f"{entry.entry_id}_{s}"
+
+    # Rauchmelder meldet isLow -> Batterie-Hinweis
+    issue = reg.async_get_issue(DOMAIN, iid("battery_smoke"))
+    assert issue is not None and issue.translation_placeholders == {"name": "Flur Rauchmelder", "percent": "5"}
+    # Garage ist offline, aber noch keine 30 Minuten -> noch kein Hinweis
+    assert reg.async_get_issue(DOMAIN, iid("offline_pir")) is None
+    coord.offline_since["pir"] = dt_util.utcnow() - timedelta(minutes=31)
+    with patch(GET, return_value=copy.deepcopy(SENSORS)):
+        await coord.async_refresh()
+    assert reg.async_get_issue(DOMAIN, iid("offline_pir")).translation_key == "sensor_offline"
+
+    # Batterie getauscht, Sensor wieder online -> Hinweise verschwinden
+    data = copy.deepcopy(SENSORS)
+    data["smoke"]["batteryStatus"] = {"percentage": 100, "isLow": False}
+    data["pir"]["state"] = "CONNECTED"
+    with patch(GET, return_value=data):
+        await coord.async_refresh()
+    assert reg.async_get_issue(DOMAIN, iid("battery_smoke")) is None
+    assert reg.async_get_issue(DOMAIN, iid("offline_pir")) is None
+
+    # Unerwartetes Format -> Hinweis, danach wieder weg
+    from custom_components.protect_sensor_bridge.api import UniFiProtectError
+    with patch(GET, side_effect=UniFiProtectError("Unerwartete Antwort")):
+        await coord.async_refresh()
+    assert reg.async_get_issue(DOMAIN, iid("api_changed")).severity == ir.IssueSeverity.ERROR
+    with patch(GET, return_value=data):
+        await coord.async_refresh()
+    assert reg.async_get_issue(DOMAIN, iid("api_changed")) is None
+
+    # Entfernen räumt alle Hinweise auf
+    data["smoke"]["batteryStatus"]["isLow"] = True
+    with patch(GET, return_value=data):
+        await coord.async_refresh()
+    assert reg.async_get_issue(DOMAIN, iid("battery_smoke")) is not None
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert not [i for (d, i) in reg.issues if d == DOMAIN]
+
+
+async def test_reconfigure(hass: HomeAssistant) -> None:
+    entry = await _setup(hass, copy.deepcopy(SENSORS))
+    other = MockConfigEntry(domain=DOMAIN, data={**DATA, "host": "10.0.0.9"}, unique_id="10.0.0.9")
+    other.add_to_hass(hass)
+
+    r = await entry.start_reconfigure_flow(hass)
+    assert r["step_id"] == "reconfigure"
+    fid = r["flow_id"]
+    with patch(REACH, return_value=None):
+        r = await hass.config_entries.flow.async_configure(fid, {"host": "10.0.0.9"})
+    assert r["errors"] == {"host": "already_configured"}
+    with patch(REACH, return_value=None):
+        r = await hass.config_entries.flow.async_configure(fid, {"host": "https://192.168.5.1:8443/"})
+    assert r["step_id"] == "reconfigure_credentials"
+    from custom_components.protect_sensor_bridge.api import InvalidAuth
+    with patch(GET, side_effect=InvalidAuth("x")):
+        r = await hass.config_entries.flow.async_configure(fid, {"username": "ha"})
+    assert r["errors"] == {"base": "invalid_auth"}
+    with patch(GET, return_value=copy.deepcopy(SENSORS)):
+        r = await hass.config_entries.flow.async_configure(fid, {"username": "neu"})
+        await hass.async_block_till_done()
+    assert r["type"] == "abort" and r["reason"] == "reconfigure_successful"
+    assert entry.data["host"] == "192.168.5.1" and entry.data["port"] == 8443
+    assert entry.data["username"] == "neu" and entry.data["password"] == "x"   # altes Passwort behalten
+    assert entry.unique_id == "192.168.5.1"
+    assert entry.title == "Protect Sensor Bridge (192.168.5.1)"
+    # Entitäten bleiben dieselben
+    assert _eid(hass, "aq1", "airQuality_co2_value", "sensor") == "sensor.buro_luft_co2"

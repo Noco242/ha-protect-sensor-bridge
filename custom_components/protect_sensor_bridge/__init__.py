@@ -7,11 +7,12 @@ import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
 from .api import UniFiProtectClient
-from .const import CONF_VERIFY_SSL, DEFAULT_PORT
-from .coordinator import ProtectSensorCoordinator
+from .const import CONF_VERIFY_SSL, DEFAULT_PORT, DOMAIN
+from .coordinator import ProtectSensorCoordinator, issue_ids_for_entry
 
 PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
 
@@ -47,5 +48,17 @@ async def _async_reload(hass: HomeAssistant, entry: ProtectConfigEntry) -> None:
     await hass.config_entries.async_reload(entry.entry_id)
 
 
+def _remove_issues(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    for issue_id in issue_ids_for_entry(hass, entry.entry_id):
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: ProtectConfigEntry) -> bool:
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        _remove_issues(hass, entry)
+    return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    _remove_issues(hass, entry)

@@ -27,28 +27,30 @@ from .entity import ProtectSensorEntity, has_path
 D = BinarySensorDeviceClass
 
 
-def _b(key: str, name: str, **kw: Any) -> BinarySensorEntityDescription:
-    return BinarySensorEntityDescription(key=key, name=name, **kw)
+def _b(key: str, **kw: Any) -> BinarySensorEntityDescription:
+    """Name kommt aus translations/<sprache>.json (entity.binary_sensor.<key>.name)."""
+    kw.setdefault("translation_key", key)
+    return BinarySensorEntityDescription(key=key, **kw)
 
 
 # Echte Wahr/Falsch-Felder
 BOOL_FIELDS: dict[tuple[str, ...], BinarySensorEntityDescription] = {
-    ("isOpened",): _b("isOpened", "Kontakt", device_class=D.OPENING),
-    ("isMotionDetected",): _b("isMotionDetected", "Bewegung", device_class=D.MOTION),
-    ("batteryStatus", "isLow"): _b("battery_low", "Batterie schwach", device_class=D.BATTERY,
+    ("isOpened",): _b("opening", device_class=D.OPENING),
+    ("isMotionDetected",): _b("motion", device_class=D.MOTION),
+    ("batteryStatus", "isLow"): _b("battery_low", device_class=D.BATTERY,
                                    entity_category=EntityCategory.DIAGNOSTIC),
 }
 
 # Zeitstempel-Felder: gesetzt = aktiv
 TIMESTAMP_FIELDS: dict[str, BinarySensorEntityDescription] = {
-    "leakDetectedAt": _b("leak", "Wasser", device_class=D.MOISTURE),
-    "externalLeakDetectedAt": _b("external_leak", "Wasser (extern)", device_class=D.MOISTURE),
-    "tamperingDetectedAt": _b("tamper", "Sabotage", device_class=D.TAMPER),
-    "alarmTriggeredAt": _b("alarm", "Alarm", device_class=D.SAFETY),
-    "smokeDetectedAt": _b("smoke", "Rauch", device_class=D.SMOKE),
-    "coDetectedAt": _b("co", "Kohlenmonoxid", device_class=D.CO),
-    "glassBreakDetectedAt": _b("glass_break", "Glasbruch", device_class=D.SAFETY),
-    "vapeDetectedAt": _b("vape", "Vape erkannt", device_class=D.SAFETY),
+    "leakDetectedAt": _b("leak", device_class=D.MOISTURE),
+    "externalLeakDetectedAt": _b("external_leak", device_class=D.MOISTURE),
+    "tamperingDetectedAt": _b("tamper", device_class=D.TAMPER),
+    "alarmTriggeredAt": _b("alarm", device_class=D.SAFETY),
+    "smokeDetectedAt": _b("smoke", device_class=D.SMOKE),
+    "coDetectedAt": _b("co", device_class=D.CO),
+    "glassBreakDetectedAt": _b("glass_break", device_class=D.SAFETY),
+    "vapeDetectedAt": _b("vape", device_class=D.SAFETY),
 }
 
 AUTO_TS = re.compile(r".+(DetectedAt|TriggeredAt)$")
@@ -72,7 +74,8 @@ def discover(sensor: dict[str, Any]) -> list[tuple[tuple[str, ...], BinarySensor
         if field in TIMESTAMP_FIELDS:
             found.append(((field,), TIMESTAMP_FIELDS[field], True))
         elif AUTO_TS.match(field):
-            found.append(((field,), _b(field, _humanize(field), device_class=D.PROBLEM), True))
+            found.append(((field,), BinarySensorEntityDescription(
+                key=field, name=_humanize(field), device_class=D.PROBLEM), True))
     return found
 
 
@@ -117,5 +120,5 @@ class ProtectBinarySensor(ProtectSensorEntity, BinarySensorEntity):
         value = self.raw_value
         if self._is_timestamp and isinstance(value, (int, float)):
             # Protect liefert Millisekunden seit 1970
-            return {"seit": datetime.fromtimestamp(value / 1000, tz=UTC).isoformat()}
+            return {"since": datetime.fromtimestamp(value / 1000, tz=UTC).isoformat()}
         return None

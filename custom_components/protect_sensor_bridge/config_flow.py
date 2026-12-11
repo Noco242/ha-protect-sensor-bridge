@@ -114,6 +114,20 @@ class ProtectSensorsConfigFlow(ConfigFlow, domain=DOMAIN):
             return _error_key(err)
         return None
 
+    async def _check_host(self, raw: str) -> tuple[dict[str, str], str, int]:
+        """Bereinigt die Eingabe und prüft, ob unter der Adresse etwas antwortet."""
+        parsed = parse_host(raw)
+        if parsed is None:
+            return {CONF_HOST: "invalid_host"}, "", 0
+        host, port = parsed
+        if host.endswith(CLOUD_HOSTS):
+            return {CONF_HOST: "cloud_address"}, host, port
+        try:
+            await check_reachable(async_get_clientsession(self.hass, verify_ssl=False), host, port)
+        except (CannotConnect, aiohttp.ClientError):
+            return {CONF_HOST: "cannot_connect"}, host, port
+        return {}, host, port
+
     # 1 ── Willkommen ──────────────────────────────────────────────────────────
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -128,24 +142,14 @@ class ProtectSensorsConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            parsed = parse_host(user_input[CONF_HOST])
-            if parsed is None:
-                errors[CONF_HOST] = "invalid_host"
-            elif parsed[0].endswith(CLOUD_HOSTS):
-                errors[CONF_HOST] = "cloud_address"
-            else:
-                host, port = parsed
-                await self.async_set_unique_id(host)
+            if parsed := parse_host(user_input[CONF_HOST]):
+                # schon eingerichtet? Dann gar nicht erst verbinden
+                await self.async_set_unique_id(parsed[0])
                 self._abort_if_unique_id_configured()
-                try:
-                    await check_reachable(async_get_clientsession(self.hass, verify_ssl=False), host, port)
-                except CannotConnect:
-                    errors[CONF_HOST] = "cannot_connect"
-                except aiohttp.ClientError:
-                    errors[CONF_HOST] = "cannot_connect"
-                else:
-                    self._data.update({CONF_HOST: host, CONF_PORT: port})
-                    return await self.async_step_credentials()
+            errors, host, port = await self._check_host(user_input[CONF_HOST])
+            if not errors:
+                self._data.update({CONF_HOST: host, CONF_PORT: port})
+                return await self.async_step_credentials()
 
         return self.async_show_form(
             step_id="console",
@@ -232,6 +236,74 @@ class ProtectSensorsConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         return await self.async_step_finish(user_input)
+
+    # ── Neu konfigurieren: Adresse/Benutzer ändern, ohne etwas zu verlieren ──
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors, host, port = await self._check_host(user_input[CONF_HOST])
+            if not errors and any(
+                other.unique_id == host and other.entry_id != entry.entry_id
+                for other in self._async_current_entries(include_ignore=False)
+            ):
+                errors[CONF_HOST] = "already_configured"
+            if not errors:
+                self._data = {**entry.data, CONF_HOST: host, CONF_PORT: port}
+                return await self.async_step_reconfigure_credentials()
+
+        port = entry.data.get(CONF_PORT, DEFAULT_PORT)
+        current = entry.data[CONF_HOST] + (f":{port}" if port != DEFAULT_PORT else "")
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema({vol.Required(CONF_HOST): TextSelector()}),
+                user_input or {CONF_HOST: current},
+            ),
+            errors=errors,
+            last_step=False,
+        )
+
+    async def async_step_reconfigure_credentials(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data = {
+                **self._data,
+                CONF_USERNAME: user_input[CONF_USERNAME].strip(),
+                # leeres Passwortfeld = bisheriges Passwort behalten
+                CONF_PASSWORD: user_input.get(CONF_PASSWORD) or entry.data[CONF_PASSWORD],
+            }
+            if error := await self._try_login(data):
+                errors["base"] = error
+            else:
+                host = data[CONF_HOST]
+                return self.async_update_reload_and_abort(
+                    entry,
+                    unique_id=host,
+                    title=f"Protect Sensor Bridge ({host})",
+                    data=data,
+                )
+        return self.async_show_form(
+            step_id="reconfigure_credentials",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_USERNAME,
+                        default=(user_input or {}).get(CONF_USERNAME, entry.data[CONF_USERNAME]),
+                    ): TextSelector(),
+                    vol.Optional(CONF_PASSWORD): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD, autocomplete="current-password")
+                    ),
+                }
+            ),
+            errors=errors,
+            description_placeholders={"host": self._data[CONF_HOST]},
+        )
 
     # ── Neu anmelden, wenn sich das Passwort geändert hat ────────────────────
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:

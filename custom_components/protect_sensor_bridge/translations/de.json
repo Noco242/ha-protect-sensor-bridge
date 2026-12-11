@@ -54,6 +54,28 @@
           "username": "Benutzername",
           "password": "Passwort"
         }
+      },
+      "reconfigure": {
+        "title": "Verbindung ändern",
+        "description": "Gib die neue Adresse deiner UniFi-Konsole ein. Alle Geräte, Entitäten, Namen und Bereiche bleiben erhalten.",
+        "data": {
+          "host": "Adresse der Konsole"
+        },
+        "data_description": {
+          "host": "z. B. 192.168.1.1 – nicht unifi.ui.com"
+        }
+      },
+      "reconfigure_credentials": {
+        "title": "Anmeldung ändern",
+        "description": "✅ Konsole **{host}** gefunden.\n\nPrüfe den Benutzer. Lass das Passwort leer, um das bisherige zu behalten.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
+        },
+        "data_description": {
+          "username": "Der lokale Benutzer, nicht deine UI.com-E-Mail-Adresse",
+          "password": "Leer lassen = bisheriges Passwort behalten"
+        }
       }
     },
     "error": {
@@ -65,11 +87,13 @@
       "invalid_auth": "Benutzername oder Passwort falsch. Achtung: hier den lokalen Benutzer verwenden, nicht dein UI.com-Konto.",
       "two_factor": "Für dieses Konto ist die Zwei-Faktor-Anmeldung aktiv. Bitte einen eigenen lokalen Benutzer ohne 2FA anlegen (siehe Anleitung im ersten Schritt).",
       "no_permission": "Anmeldung ok, aber dieser Benutzer darf UniFi Protect nicht sehen. Gib ihm in UniFi OS bei Protect mindestens „View Only“.",
-      "unknown": "Unerwarteter Fehler. Details stehen im Home-Assistant-Protokoll."
+      "unknown": "Unerwarteter Fehler. Details stehen im Home-Assistant-Protokoll.",
+      "already_configured": "Diese Konsole wird schon von einem anderen Eintrag verwendet."
     },
     "abort": {
       "already_configured": "Diese Konsole ist bereits eingerichtet.",
-      "reauth_successful": "Erneute Anmeldung erfolgreich."
+      "reauth_successful": "Erneute Anmeldung erfolgreich.",
+      "reconfigure_successful": "Verbindung aktualisiert. Alle Sensoren bleiben erhalten."
     }
   },
   "options": {
@@ -81,6 +105,315 @@
           "scan_interval": "Abfrageintervall"
         }
       }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "temperature": {
+        "name": "Temperatur",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Gut",
+              "neutral": "Mittel",
+              "high": "Hoch",
+              "low": "Niedrig",
+              "unknown": "Unbekannt"
+            }
+          }
+        }
+      },
+      "humidity": {
+        "name": "Luftfeuchtigkeit",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Gut",
+              "neutral": "Mittel",
+              "high": "Hoch",
+              "low": "Niedrig",
+              "unknown": "Unbekannt"
+            }
+          }
+        }
+      },
+      "light": {
+        "name": "Helligkeit",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Gut",
+              "neutral": "Mittel",
+              "high": "Hoch",
+              "low": "Niedrig",
+              "unknown": "Unbekannt"
+            }
+          }
+        }
+      },
+      "aqi": {
+        "name": "Luftqualitätsindex",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Gut",
+              "neutral": "Mittel",
+              "high": "Hoch",
+              "low": "Niedrig",
+              "unknown": "Unbekannt"
+            }
+          }
+        }
+      },
+      "co2": {
+        "name": "CO₂",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Gut",
+              "neutral": "Mittel",
+              "high": "Hoch",
+              "low": "Niedrig",
+              "unknown": "Unbekannt"
+            }
+          }
+        }
+      },
+      "co": {
+        "name": "Kohlenmonoxid",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Gut",
+              "neutral": "Mittel",
+              "high": "Hoch",
+              "low": "Niedrig",
+              "unknown": "Unbekannt"
+            }
+          }
+        }
+      },
+      "tvoc": {
+        "name": "TVOC-Index",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Gut",
+              "neutral": "Mittel",
+              "high": "Hoch",
+              "low": "Niedrig",
+              "unknown": "Unbekannt"
+            }
+          }
+        }
+      },
+      "voc": {
+        "name": "VOC-Index",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Gut",
+              "neutral": "Mittel",
+              "high": "Hoch",
+              "low": "Niedrig",
+              "unknown": "Unbekannt"
+            }
+          }
+        }
+      },
+      "nox": {
+        "name": "NOx-Index",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Gut",
+              "neutral": "Mittel",
+              "high": "Hoch",
+              "low": "Niedrig",
+              "unknown": "Unbekannt"
+            }
+          }
+        }
+      },
+      "vape": {
+        "name": "Vape-Index",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Gut",
+              "neutral": "Mittel",
+              "high": "Hoch",
+              "low": "Niedrig",
+              "unknown": "Unbekannt"
+            }
+          }
+        }
+      },
+      "pm1p0": {
+        "name": "Feinstaub PM1",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Gut",
+              "neutral": "Mittel",
+              "high": "Hoch",
+              "low": "Niedrig",
+              "unknown": "Unbekannt"
+            }
+          }
+        }
+      },
+      "pm2p5": {
+        "name": "Feinstaub PM2.5",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Gut",
+              "neutral": "Mittel",
+              "high": "Hoch",
+              "low": "Niedrig",
+              "unknown": "Unbekannt"
+            }
+          }
+        }
+      },
+      "pm4p0": {
+        "name": "Feinstaub PM4",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Gut",
+              "neutral": "Mittel",
+              "high": "Hoch",
+              "low": "Niedrig",
+              "unknown": "Unbekannt"
+            }
+          }
+        }
+      },
+      "pm10p0": {
+        "name": "Feinstaub PM10",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Gut",
+              "neutral": "Mittel",
+              "high": "Hoch",
+              "low": "Niedrig",
+              "unknown": "Unbekannt"
+            }
+          }
+        }
+      },
+      "battery": {
+        "name": "Batterie"
+      },
+      "signal": {
+        "name": "Signalstärke"
+      }
+    },
+    "binary_sensor": {
+      "opening": {
+        "name": "Kontakt"
+      },
+      "motion": {
+        "name": "Bewegung"
+      },
+      "battery_low": {
+        "name": "Batterie schwach"
+      },
+      "leak": {
+        "name": "Wasser",
+        "state_attributes": {
+          "since": {
+            "name": "Seit"
+          }
+        }
+      },
+      "external_leak": {
+        "name": "Wasser (extern)",
+        "state_attributes": {
+          "since": {
+            "name": "Seit"
+          }
+        }
+      },
+      "tamper": {
+        "name": "Sabotage",
+        "state_attributes": {
+          "since": {
+            "name": "Seit"
+          }
+        }
+      },
+      "alarm": {
+        "name": "Alarm",
+        "state_attributes": {
+          "since": {
+            "name": "Seit"
+          }
+        }
+      },
+      "smoke": {
+        "name": "Rauch",
+        "state_attributes": {
+          "since": {
+            "name": "Seit"
+          }
+        }
+      },
+      "co": {
+        "name": "Kohlenmonoxid",
+        "state_attributes": {
+          "since": {
+            "name": "Seit"
+          }
+        }
+      },
+      "glass_break": {
+        "name": "Glasbruch",
+        "state_attributes": {
+          "since": {
+            "name": "Seit"
+          }
+        }
+      },
+      "vape": {
+        "name": "Vape erkannt",
+        "state_attributes": {
+          "since": {
+            "name": "Seit"
+          }
+        }
+      }
+    }
+  },
+  "issues": {
+    "sensor_offline": {
+      "title": "Sensor „{name}“ ist offline",
+      "description": "Der Sensor **{name}** ist seit {since} nicht mehr erreichbar.\n\nBitte prüfe:\n- Ist die Batterie leer?\n- Ist der Sensor zu weit von der Konsole oder der Bluetooth-Bridge entfernt?\n- Wird er in der UniFi-Protect-App noch als verbunden angezeigt?\n\nDieser Hinweis verschwindet von selbst, sobald der Sensor wieder erreichbar ist."
+    },
+    "battery_low": {
+      "title": "Batterie von „{name}“ fast leer",
+      "description": "Die Batterie von **{name}** steht bei {percent} %. Bitte bald wechseln, damit kein Alarm verloren geht.\n\nDieser Hinweis verschwindet von selbst, sobald die Batterie getauscht wurde."
+    },
+    "api_changed": {
+      "title": "UniFi Protect liefert unerwartete Daten",
+      "description": "Die Konsole antwortet, aber nicht im erwarteten Format ({error}). Das passiert meist nach einem Update von UniFi Protect.\n\nBitte schau in HACS nach einem Update für **Sensor Bridge für UniFi Protect**. Gibt es keins, melde es bitte über „Mehr erfahren“."
     }
   }
 }

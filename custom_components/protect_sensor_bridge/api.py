@@ -131,7 +131,10 @@ class UniFiProtectClient:
                     raise CannotConnect(f"{path}: HTTP {resp.status}")
                 if updated := resp.headers.get("X-Updated-CSRF-Token"):
                     self._csrf = updated
-                return await resp.json(content_type=None)
+                try:
+                    return await resp.json(content_type=None)
+                except ValueError as err:
+                    raise UniFiProtectError(f"{path}: keine gültige JSON-Antwort") from err
         except (aiohttp.ClientError, TimeoutError) as err:
             raise CannotConnect(str(err)) from err
 

@@ -31,7 +31,9 @@ Daten der Konsole erkannt:
 - Unbekannte neue Messwerte bekommen einen allgemeinen Sensor, damit neue Geräte
   ohne Update zumindest Rohwerte liefern.
 - Der Status von Ubiquiti (`safe`, `neutral`, `high`, …) steht als Attribut `status`
-  an jedem Messwert. Bei Erkennungen steht der Zeitpunkt im Attribut `seit`.
+  an jedem Messwert. Bei Erkennungen steht der Zeitpunkt im Attribut `since` („Seit“).
+- Oberfläche und alle Entitätsnamen gibt es auf Deutsch und Englisch, passend zur
+  eingestellten Sprache in Home Assistant.
 
 ## Voraussetzungen
 
@@ -75,6 +77,23 @@ Ein Assistent führt in drei Schritten durch die Einrichtung und prüft jede Ein
 Bei Problemen nennt der Assistent die genaue Ursache, zum Beispiel: Adresse nicht
 erreichbar, keine UniFi-Konsole, Cloud-Adresse statt IP, falsches Passwort, 2FA aktiv,
 keine Berechtigung für Protect oder Protect nicht installiert.
+
+### Adresse oder Benutzer später ändern
+
+Ändert sich die IP der Konsole oder soll ein anderer Benutzer verwendet werden:
+*Einstellungen → Geräte & Dienste → Sensor Bridge für UniFi Protect → ⋮ → **Neu konfigurieren***.
+Alle Geräte, Entitäten, Namen und Bereiche bleiben erhalten. Bleibt das Passwortfeld leer,
+wird das bisherige Passwort behalten.
+
+## Reparatur-Hinweise
+
+Probleme meldet die Integration unter *Einstellungen → **Reparaturen***, jeweils mit
+einer kurzen Erklärung, was zu tun ist. Die Hinweise verschwinden von selbst, sobald
+das Problem behoben ist:
+
+- ein Sensor ist länger als 30 Minuten offline
+- die Batterie eines Sensors ist fast leer (10 % oder weniger, oder von Protect als schwach gemeldet)
+- die Konsole liefert Daten in einem unerwarteten Format (z. B. nach einem Protect-Update)
 
 ## Funktionsweise
 

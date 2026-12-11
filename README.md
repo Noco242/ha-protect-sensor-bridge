@@ -31,8 +31,9 @@ the data the console provides:
 - Unknown new readings get a generic sensor, so new devices provide at least raw
   values without an update.
 - Ubiquiti's status (`safe`, `neutral`, `high`, …) is available as the `status`
-  attribute on every reading. For detections, the time is in the `seit` ("since") attribute.
-- The user interface is available in English and German.
+  attribute on every reading. For detections, the time is in the `since` attribute.
+- The user interface and all entity names are available in English and German
+  (depending on your Home Assistant language).
 
 ## Requirements
 
@@ -76,6 +77,21 @@ A wizard guides you through setup in three steps and checks every input right aw
 If something goes wrong, the wizard names the exact cause, for example: address
 not reachable, not a UniFi console, cloud address instead of IP, wrong password,
 2FA enabled, no permission for Protect, or Protect not installed.
+
+### Change address or user later
+
+If the IP of your console changes or you want to use another user:
+*Settings → Devices & services → Sensor Bridge for UniFi Protect → ⋮ → **Reconfigure***.
+All devices, entities, names and areas are kept. Leave the password empty to keep the current one.
+
+## Repair notices
+
+The integration reports problems under *Settings → **Repairs*** with a short
+explanation of what to do. The notices disappear on their own once the problem is solved:
+
+- a sensor has been offline for more than 30 minutes
+- the battery of a sensor is low (10 % or less, or reported as low by Protect)
+- the console returns data in an unexpected format (e.g. after a Protect update)
 
 ## How it works
 

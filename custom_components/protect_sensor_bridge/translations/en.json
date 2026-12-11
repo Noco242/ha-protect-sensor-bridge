@@ -54,6 +54,28 @@
           "username": "Username",
           "password": "Password"
         }
+      },
+      "reconfigure": {
+        "title": "Change connection",
+        "description": "Enter the new address of your UniFi console. All devices, entities, names and areas are kept.",
+        "data": {
+          "host": "Console address"
+        },
+        "data_description": {
+          "host": "e.g. 192.168.1.1 – not unifi.ui.com"
+        }
+      },
+      "reconfigure_credentials": {
+        "title": "Change sign-in",
+        "description": "✅ Console **{host}** found.\n\nCheck the user. Leave the password empty to keep the current one.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        },
+        "data_description": {
+          "username": "The local user, not your UI.com e-mail address",
+          "password": "Leave empty to keep the current password"
+        }
       }
     },
     "error": {
@@ -65,11 +87,13 @@
       "invalid_auth": "Wrong username or password. Note: use the local user, not your UI.com account.",
       "two_factor": "Two-factor authentication is enabled for this account. Please create a dedicated local user without 2FA (see the first step).",
       "no_permission": "Sign-in ok, but this user may not see UniFi Protect. In UniFi OS, give it at least “View Only” for Protect.",
-      "unknown": "Unexpected error. See the Home Assistant log for details."
+      "unknown": "Unexpected error. See the Home Assistant log for details.",
+      "already_configured": "Another entry already uses this console."
     },
     "abort": {
       "already_configured": "This console is already configured.",
-      "reauth_successful": "Re-authentication successful."
+      "reauth_successful": "Re-authentication successful.",
+      "reconfigure_successful": "Connection updated. All sensors are kept."
     }
   },
   "options": {
@@ -81,6 +105,315 @@
           "scan_interval": "Polling interval"
         }
       }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "temperature": {
+        "name": "Temperature",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Good",
+              "neutral": "Moderate",
+              "high": "High",
+              "low": "Low",
+              "unknown": "Unknown"
+            }
+          }
+        }
+      },
+      "humidity": {
+        "name": "Humidity",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Good",
+              "neutral": "Moderate",
+              "high": "High",
+              "low": "Low",
+              "unknown": "Unknown"
+            }
+          }
+        }
+      },
+      "light": {
+        "name": "Illuminance",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Good",
+              "neutral": "Moderate",
+              "high": "High",
+              "low": "Low",
+              "unknown": "Unknown"
+            }
+          }
+        }
+      },
+      "aqi": {
+        "name": "Air quality index",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Good",
+              "neutral": "Moderate",
+              "high": "High",
+              "low": "Low",
+              "unknown": "Unknown"
+            }
+          }
+        }
+      },
+      "co2": {
+        "name": "CO₂",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Good",
+              "neutral": "Moderate",
+              "high": "High",
+              "low": "Low",
+              "unknown": "Unknown"
+            }
+          }
+        }
+      },
+      "co": {
+        "name": "Carbon monoxide",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Good",
+              "neutral": "Moderate",
+              "high": "High",
+              "low": "Low",
+              "unknown": "Unknown"
+            }
+          }
+        }
+      },
+      "tvoc": {
+        "name": "TVOC index",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Good",
+              "neutral": "Moderate",
+              "high": "High",
+              "low": "Low",
+              "unknown": "Unknown"
+            }
+          }
+        }
+      },
+      "voc": {
+        "name": "VOC index",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Good",
+              "neutral": "Moderate",
+              "high": "High",
+              "low": "Low",
+              "unknown": "Unknown"
+            }
+          }
+        }
+      },
+      "nox": {
+        "name": "NOx index",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Good",
+              "neutral": "Moderate",
+              "high": "High",
+              "low": "Low",
+              "unknown": "Unknown"
+            }
+          }
+        }
+      },
+      "vape": {
+        "name": "Vape index",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Good",
+              "neutral": "Moderate",
+              "high": "High",
+              "low": "Low",
+              "unknown": "Unknown"
+            }
+          }
+        }
+      },
+      "pm1p0": {
+        "name": "PM1",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Good",
+              "neutral": "Moderate",
+              "high": "High",
+              "low": "Low",
+              "unknown": "Unknown"
+            }
+          }
+        }
+      },
+      "pm2p5": {
+        "name": "PM2.5",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Good",
+              "neutral": "Moderate",
+              "high": "High",
+              "low": "Low",
+              "unknown": "Unknown"
+            }
+          }
+        }
+      },
+      "pm4p0": {
+        "name": "PM4",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Good",
+              "neutral": "Moderate",
+              "high": "High",
+              "low": "Low",
+              "unknown": "Unknown"
+            }
+          }
+        }
+      },
+      "pm10p0": {
+        "name": "PM10",
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "safe": "Good",
+              "neutral": "Moderate",
+              "high": "High",
+              "low": "Low",
+              "unknown": "Unknown"
+            }
+          }
+        }
+      },
+      "battery": {
+        "name": "Battery"
+      },
+      "signal": {
+        "name": "Signal strength"
+      }
+    },
+    "binary_sensor": {
+      "opening": {
+        "name": "Contact"
+      },
+      "motion": {
+        "name": "Motion"
+      },
+      "battery_low": {
+        "name": "Battery low"
+      },
+      "leak": {
+        "name": "Leak",
+        "state_attributes": {
+          "since": {
+            "name": "Since"
+          }
+        }
+      },
+      "external_leak": {
+        "name": "Leak (external)",
+        "state_attributes": {
+          "since": {
+            "name": "Since"
+          }
+        }
+      },
+      "tamper": {
+        "name": "Tamper",
+        "state_attributes": {
+          "since": {
+            "name": "Since"
+          }
+        }
+      },
+      "alarm": {
+        "name": "Alarm",
+        "state_attributes": {
+          "since": {
+            "name": "Since"
+          }
+        }
+      },
+      "smoke": {
+        "name": "Smoke",
+        "state_attributes": {
+          "since": {
+            "name": "Since"
+          }
+        }
+      },
+      "co": {
+        "name": "Carbon monoxide",
+        "state_attributes": {
+          "since": {
+            "name": "Since"
+          }
+        }
+      },
+      "glass_break": {
+        "name": "Glass break",
+        "state_attributes": {
+          "since": {
+            "name": "Since"
+          }
+        }
+      },
+      "vape": {
+        "name": "Vape detected",
+        "state_attributes": {
+          "since": {
+            "name": "Since"
+          }
+        }
+      }
+    }
+  },
+  "issues": {
+    "sensor_offline": {
+      "title": "Sensor “{name}” is offline",
+      "description": "The sensor **{name}** has not been reachable since {since}.\n\nPlease check:\n- Is the battery empty?\n- Is the sensor too far from the console or Bluetooth bridge?\n- Is it still shown as connected in the UniFi Protect app?\n\nThis notice disappears automatically as soon as the sensor is back online."
+    },
+    "battery_low": {
+      "title": "Battery of “{name}” almost empty",
+      "description": "The battery of **{name}** is at {percent} %. Please replace it soon so that no alarm is missed.\n\nThis notice disappears automatically after the battery has been replaced."
+    },
+    "api_changed": {
+      "title": "UniFi Protect returns unexpected data",
+      "description": "The console answers, but not in the expected format ({error}). This usually happens after a UniFi Protect update.\n\nPlease check for an update of **Sensor Bridge for UniFi Protect** in HACS. If there is none, please report it via “Learn more”."
     }
   }
 }

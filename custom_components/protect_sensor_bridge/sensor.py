@@ -52,40 +52,42 @@ M = SensorStateClass.MEASUREMENT
 UG = UG_PER_M3
 
 
-def _d(key: str, name: str, **kw: Any) -> SensorEntityDescription:
+def _d(key: str, **kw: Any) -> SensorEntityDescription:
+    """Name kommt aus translations/<sprache>.json (entity.sensor.<key>.name)."""
     kw.setdefault("state_class", M)
-    return SensorEntityDescription(key=key, name=name, **kw)
+    kw.setdefault("translation_key", key)
+    return SensorEntityDescription(key=key, **kw)
 
 
 # Messwerte innerhalb von "stats" / "airQuality"
 READINGS: dict[str, SensorEntityDescription] = {
-    "temperature": _d("temperature", "Temperatur", device_class=SensorDeviceClass.TEMPERATURE,
+    "temperature": _d("temperature", device_class=SensorDeviceClass.TEMPERATURE,
                       native_unit_of_measurement=UnitOfTemperature.CELSIUS),
-    "humidity": _d("humidity", "Luftfeuchtigkeit", device_class=SensorDeviceClass.HUMIDITY,
+    "humidity": _d("humidity", device_class=SensorDeviceClass.HUMIDITY,
                    native_unit_of_measurement=PERCENTAGE),
-    "light": _d("light", "Helligkeit", device_class=SensorDeviceClass.ILLUMINANCE,
+    "light": _d("light", device_class=SensorDeviceClass.ILLUMINANCE,
                 native_unit_of_measurement=LIGHT_LUX),
-    "aqi": _d("aqi", "Luftqualitätsindex", device_class=SensorDeviceClass.AQI),
-    "co2": _d("co2", "CO₂", device_class=SensorDeviceClass.CO2,
+    "aqi": _d("aqi", device_class=SensorDeviceClass.AQI),
+    "co2": _d("co2", device_class=SensorDeviceClass.CO2,
               native_unit_of_measurement=PPM),
-    "co": _d("co", "Kohlenmonoxid", device_class=SensorDeviceClass.CO,
+    "co": _d("co", device_class=SensorDeviceClass.CO,
              native_unit_of_measurement=PPM),
-    "tvoc": _d("tvoc", "TVOC-Index", icon="mdi:molecule"),
-    "voc": _d("voc", "VOC-Index", icon="mdi:molecule"),
-    "nox": _d("nox", "NOx-Index", icon="mdi:smoke"),
-    "vape": _d("vape", "Vape-Index", icon="mdi:smoking"),
-    "pm1p0": _d("pm1p0", "Feinstaub PM1", device_class=SensorDeviceClass.PM1,
+    "tvoc": _d("tvoc", icon="mdi:molecule"),
+    "voc": _d("voc", icon="mdi:molecule"),
+    "nox": _d("nox", icon="mdi:smoke"),
+    "vape": _d("vape", icon="mdi:smoking"),
+    "pm1p0": _d("pm1p0", device_class=SensorDeviceClass.PM1,
                 native_unit_of_measurement=UG),
-    "pm2p5": _d("pm2p5", "Feinstaub PM2.5", device_class=SensorDeviceClass.PM25,
+    "pm2p5": _d("pm2p5", device_class=SensorDeviceClass.PM25,
                 native_unit_of_measurement=UG),
-    "pm4p0": _d("pm4p0", "Feinstaub PM4", icon="mdi:blur", native_unit_of_measurement=UG),
-    "pm10p0": _d("pm10p0", "Feinstaub PM10", device_class=SensorDeviceClass.PM10,
+    "pm4p0": _d("pm4p0", icon="mdi:blur", native_unit_of_measurement=UG),
+    "pm10p0": _d("pm10p0", device_class=SensorDeviceClass.PM10,
                  native_unit_of_measurement=UG),
 }
 
-BATTERY = _d("battery", "Batterie", device_class=SensorDeviceClass.BATTERY,
+BATTERY = _d("battery", device_class=SensorDeviceClass.BATTERY,
              native_unit_of_measurement=PERCENTAGE, entity_category=EntityCategory.DIAGNOSTIC)
-SIGNAL = _d("signal", "Signalstärke", device_class=SensorDeviceClass.SIGNAL_STRENGTH,
+SIGNAL = _d("signal", device_class=SensorDeviceClass.SIGNAL_STRENGTH,
             native_unit_of_measurement=SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
             entity_category=EntityCategory.DIAGNOSTIC, entity_registry_enabled_default=False)
 
@@ -98,7 +100,10 @@ FIXED: list[tuple[tuple[str, ...], SensorEntityDescription]] = [
 def _reading_description(group: str, key: str) -> SensorEntityDescription:
     # Die unique_id entsteht aus dem JSON-Pfad, daher ist ein doppelter
     # Schlüssel (z. B. temperature in stats und airQuality) kein Problem.
-    return READINGS.get(key) or _d(key, key, icon="mdi:gauge")
+    # Unbekannter Messwert: Rohname von Ubiquiti, nicht übersetzt
+    return READINGS.get(key) or SensorEntityDescription(
+        key=key, name=key, icon="mdi:gauge", state_class=M
+    )
 
 
 def _numeric(value: Any) -> bool:

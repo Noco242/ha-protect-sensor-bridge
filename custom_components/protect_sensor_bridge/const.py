@@ -1,5 +1,7 @@
 """Konstanten für die Integration „Sensor Bridge für UniFi Protect“."""
 
+from datetime import timedelta
+
 DOMAIN = "protect_sensor_bridge"
 
 CONF_VERIFY_SSL = "verify_ssl"
@@ -17,3 +19,8 @@ SENSORS_PATH = "/proxy/protect/api/sensors"
 
 # Objekte im Sensor-JSON, die Messwerte der Form {"value": x, "status": "..."} enthalten
 READING_GROUPS = ("stats", "airQuality")
+
+# Reparatur-Hinweise
+OFFLINE_ISSUE_AFTER = timedelta(minutes=30)
+BATTERY_ISSUE_PERCENT = 10
+ISSUE_TRACKER_URL = "https://github.com/noco242/ha-protect-sensor-bridge/issues"
